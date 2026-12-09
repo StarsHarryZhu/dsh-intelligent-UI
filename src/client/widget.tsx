@@ -12,7 +12,7 @@
  */
 
 import { Component, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { CHANNEL, type Json, SCROLL_INTERVAL_MS, type ScrollInput, type ToFrame, type Unmarked } from '../widget/messages.ts'
+import { type Answered, CHANNEL, type Json, SCROLL_INTERVAL_MS, type ScrollInput, type ToFrame, type Unmarked } from '../widget/messages.ts'
 import { normalizeSource } from '../widget/normalize.ts'
 import { FRAME_SANDBOX } from '../widget/policy.ts'
 import { addresses, moduleAddresses } from '../widget/scan.ts'
@@ -178,10 +178,14 @@ export function Widget(props: WidgetProps): ReactNode {
   )
 }
 
-/** The memory a revision starts from: everything the earlier card kept, except its replacement mark. */
+/**
+ * The memory a revision starts from: what the earlier card kept, except its
+ * replacement mark, its height, and its answers — a redrawn widget asks afresh,
+ * and its options need not stand where the earlier ones stood.
+ */
 function carriedMemory(earlier: CardMemory | undefined): CardMemory {
   if (earlier === undefined) return UNTOUCHED
-  const { revisedBy: _revisedBy, height: _height, ...kept } = earlier
+  const { revisedBy: _revisedBy, height: _height, answered: _answered, ...kept } = earlier
   return kept.state === undefined && kept.controls === undefined ? UNTOUCHED : kept
 }
 
@@ -266,6 +270,7 @@ function WidgetFrame(props: FrameProps): ReactNode {
         final: true,
         ...(memory.state === undefined ? {} : { state: memory.state }),
         ...(memory.controls === undefined ? {} : { controls: { ...memory.controls } as Record<string, Json> }),
+        ...(memory.answered === undefined ? {} : { answered: memory.answered as unknown as Answered }),
       })
       return
     }
@@ -355,6 +360,9 @@ function WidgetFrame(props: FrameProps): ReactNode {
           return
         case 'controls':
           current.update(memory => ({ ...memory, controls: action.value }))
+          return
+        case 'answered':
+          current.update(memory => ({ ...memory, answered: action.value as unknown as Json }))
           return
         case 'error':
           current.onError(action.message)

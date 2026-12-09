@@ -42,6 +42,8 @@ export type ToFrame =
     state?: Json
     /** Saved control values by element id. */
     controls?: Record<string, Json>
+    /** What the reader has already answered, to show as chosen and locked. */
+    answered?: Answered
   }
   | { channel: typeof CHANNEL; t: 'libs'; files: ShippedText[] }
 
@@ -52,9 +54,59 @@ export type FromFrame =
   | { channel: typeof CHANNEL; t: 'open'; url: string }
   | { channel: typeof CHANNEL; t: 'state'; value: Json }
   | { channel: typeof CHANNEL; t: 'controls'; value: Record<string, Json> }
+  | { channel: typeof CHANNEL; t: 'answered'; value: Answered }
   | { channel: typeof CHANNEL; t: 'error'; message: string }
   | { channel: typeof CHANNEL; t: 'ran' }
   | { channel: typeof CHANNEL; t: 'scroll'; input: ScrollInput; key?: string }
+
+/**
+ * The choices a reader has sent from a widget. Once an option of a group, or a
+ * set of fields holding a choice, has sent the reader's answer, those controls
+ * stay as they were sent and take no other answer. Elements are named by their
+ * place in the widget, which is the same on every load because the source is.
+ */
+export interface Answered {
+  /** Places of the chosen options among the widget's `data-prompt` elements, in document order. */
+  prompts: number[]
+  /**
+   * Each locked field: its place among the widget's `input`, `select`,
+   * `textarea`, and `button` elements, and the state it was sent in — checked
+   * for a box or a radio, the chosen option places of a list, the text of a
+   * field, or null for a button.
+   */
+  fields: Array<[number, AnsweredState]>
+}
+
+/** The state one locked field was sent in. */
+export type AnsweredState = boolean | string | number[] | null
+
+/** Most options, and most fields, one record of answers names. */
+export const MAX_ANSWERED_ENTRIES = 500
+
+/**
+ * Read a record of answers, as the page checks one from a frame and the frame
+ * reads one handed back: entries of the wrong shape are dropped.
+ * @param value - the posted or kept value.
+ * @returns the record, or undefined when it is not one at all.
+ */
+export function readAnswered(value: unknown): Answered | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
+  const { prompts, fields } = value as { prompts?: unknown; fields?: unknown }
+  const place = (entry: unknown): entry is number => Number.isInteger(entry) && (entry as number) >= 0
+  return {
+    prompts: Array.isArray(prompts) ? prompts.filter(place).slice(0, MAX_ANSWERED_ENTRIES) : [],
+    fields: Array.isArray(fields)
+      ? fields.filter((entry): entry is [number, AnsweredState] => Array.isArray(entry) && entry.length === 2 && place(entry[0]) && isAnsweredState(entry[1]))
+        .slice(0, MAX_ANSWERED_ENTRIES)
+      : [],
+  }
+}
+
+/** Whether a value is the state of a locked field. */
+function isAnsweredState(value: unknown): value is AnsweredState {
+  return value === null || typeof value === 'boolean' || typeof value === 'string'
+    || (Array.isArray(value) && value.every(entry => Number.isInteger(entry) && (entry as number) >= 0))
+}
 
 /**
  * How the reader started to scroll inside a frame. A frame's input events never

@@ -591,8 +591,9 @@ describe('what a widget keeps outlives the page', () => {
     frame.say({ t: 'ran' })
     frame.say({ t: 'state', value: { count: 2 } })
     frame.say({ t: 'controls', value: { seats: '20', bogus: 7 } })
+    frame.say({ t: 'answered', value: { prompts: [0], fields: [[2, true]] } })
     frame.say({ t: 'height', h: 222 })
-    expect(JSON.parse(localStorage.getItem(`${CARD}session-1:call-1`) ?? '')).toEqual({ state: { count: 2 }, controls: { seats: '20' }, height: 222 })
+    expect(JSON.parse(localStorage.getItem(`${CARD}session-1:call-1`) ?? '')).toEqual({ state: { count: 2 }, controls: { seats: '20' }, answered: { prompts: [0], fields: [[2, true]] }, height: 222 })
     cleanup()
     // A reload: a fresh bundle, a fresh store, the same browser storage.
     const second = loadClient()
@@ -600,7 +601,7 @@ describe('what a widget keeps outlives the page', () => {
     const reloaded = frameIn(again.container)
     expect(reloaded.iframe.style.height).toBe('222px')
     await reloaded.ran()
-    expect(reloaded.of('render')[0]).toEqual({ channel: CHANNEL, t: 'render', html: EXAMPLE, final: true, state: { count: 2 }, controls: { seats: '20' } })
+    expect(reloaded.of('render')[0]).toEqual({ channel: CHANNEL, t: 'render', html: EXAMPLE, final: true, state: { count: 2 }, controls: { seats: '20' }, answered: { prompts: [0], fields: [[2, true]] } })
   })
 
   it('keeps one session\'s widgets apart from another\'s', async () => {
@@ -686,12 +687,15 @@ describe('revising a widget', () => {
     before.say({ t: 'ran' })
     before.say({ t: 'state', value: { plan: 'pro' } })
     before.say({ t: 'controls', value: { seats: '20' } })
+    before.say({ t: 'answered', value: { prompts: [0], fields: [] } })
     before.say({ t: 'height', h: 300 })
     const later = render(<CardNode node={settledNode('call-2', second, inTurn([], 2))} {...session} />)
     const after = frameIn(later.container)
     await after.ran()
-    // The values carry over; the height does not, because the new widget is another size.
+    // The values carry over; the height does not, because the new widget is another size,
+    // and the answers do not, because the redrawn widget asks afresh.
     expect(after.of('render')[0]).toMatchObject({ final: true, state: { plan: 'pro' }, controls: { seats: '20' } })
+    expect(after.of('render')[0]).not.toHaveProperty('answered')
     expect(after.iframe.style.height).toBe('120px')
     expect(localStorage.getItem('dsh-intelligent-ui.card.v2:session-1:call-2')).toBeNull()
     await waitFor(() => { expect(earlier.container.querySelector('iframe')).toBeNull() })

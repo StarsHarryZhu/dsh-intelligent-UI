@@ -274,6 +274,15 @@ run` is the full check. `lib/` is generated: edit `src/`, never `lib/`.
   stands wherever the answer writes a ```widget block holding its card id; the
   result hands the model that block (`tests/placement.test.ts`,
   `tests/client.test.tsx`, `docs/VERIFY.md` step 4).
+- Choices that stay as sent, 2026-12-08: the reader asked that a single or
+  multiple choice keep its state once chosen and take no other answer. Once a
+  `data-prompt` option of a group, a `data-send` form, or a script's button
+  beside boxes, radios, or lists sends the reader's answer, the frame locks
+  those controls as sent and marks the chosen ones; the record is kept with the
+  card and restored on reload, and a revision starts without it. A lone button,
+  a form of text fields only, and a choice that sends nothing never lock
+  (`tests/runtime.test.ts`; headless Chrome on three widgets from real sessions,
+  `src/frame/AGENTS.md`).
 - Blocks the model got wrong, 2026-11-27: in the CSE220 and AMS310 sessions,
   14 of 131 blocks showed the reader a bare card id. Nine named a widget the
   model never drew, four showed an earlier answer's widget again, and one

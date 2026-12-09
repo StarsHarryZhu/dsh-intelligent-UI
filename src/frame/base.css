@@ -185,6 +185,12 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); width: 16
 input[type=color] { padding: 2px; height: 36px; width: 48px; }
 label { color: var(--text-primary); }
 label:has(> input[type=checkbox], > input[type=radio]) { display: inline-flex; align-items: center; margin-right: 16px; }
+/* A choice the reader sent stays as sent (answers.ts): the chosen option or box stands out, the rest step back. */
+[data-dsh-chosen] { border-color: var(--accent) !important; background: var(--bg-accent) !important; color: var(--text-accent) !important; opacity: 1 !important; box-shadow: inset 0 0 0 1px var(--accent) !important; }
+label[data-dsh-chosen] { border-radius: var(--radius); }
+[data-dsh-answered] { cursor: default !important; }
+[data-dsh-answered]:not([data-dsh-chosen]):not(input):not(select):not(textarea) { opacity: 0.55; }
+label[data-dsh-answered], [data-prompt][data-dsh-answered] { pointer-events: none; }
 fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px 12px; margin: 0 0 12px; }
 legend { padding: 0 4px; color: var(--text-secondary); font-size: 14px; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; }

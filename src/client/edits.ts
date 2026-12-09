@@ -2,8 +2,8 @@
  * What each widget keeps, in this browser.
  *
  * A widget's frame has no storage of its own: it is sandboxed. What it keeps —
- * the value it stores with `dsh.state`, the values of its controls, and its last
- * height — is sent to the page and kept here, keyed by session and call, so a
+ * the value it stores with `dsh.state`, the values of its controls, the choices
+ * the reader sent and so locked, and its last height — is sent to the page and kept here, keyed by session and call, so a
  * remount, a reload, or a restart shows the widget as the reader left it. Each
  * card's memory is also written to the browser's own storage. The storage is per
  * viewer: another browser, or the session log, still starts from the widget as
@@ -20,6 +20,8 @@ export interface CardMemory {
   state?: Json
   /** Control values by element id. */
   controls?: Readonly<Record<string, Json>>
+  /** The choices the reader sent, which the frame shows locked; the page keeps it as the frame sent it. */
+  answered?: Json
   /** The frame's last height, so a reload draws it at its size at once. */
   height?: number
   /** Call id of a later card that revises this one. */
@@ -172,6 +174,7 @@ export function readMemory(value: unknown): CardMemory | undefined {
   return {
     ...(value.state === undefined ? {} : { state: value.state as Json }),
     ...(isRecord(value.controls) ? { controls: value.controls as Record<string, Json> } : {}),
+    ...(isRecord(value.answered) ? { answered: value.answered as Json } : {}),
     ...(typeof value.height === 'number' && Number.isFinite(value.height) ? { height: value.height } : {}),
     ...(typeof value.revisedBy === 'string' ? { revisedBy: value.revisedBy } : {}),
   }

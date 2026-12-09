@@ -125,8 +125,9 @@ are listed under the widget with a button that sends them, with the card id, as
 the reader's next message, so the model can redraw the widget with `revises`.
 
 **What a widget keeps is the page's to store, not to read.** `edits.ts` keeps
-each card's `dsh.state` value, its control values by element id, and its last
-height, keyed by session and call, and writes each card's memory through to
+each card's `dsh.state` value, its control values by element id, the record of
+the choices the reader sent (`answered`, which the frame shows locked), and its
+last height, keyed by session and call, and writes each card's memory through to
 local storage: one `dsh-intelligent-ui.card.v2:` key per card and an index of at
 most 200 cards, oldest dropped first. A memory over 40 KB, a damaged entry, or a
 storage that refuses leaves it for the page only. It is the only file of this
@@ -134,7 +135,8 @@ half that touches storage, and the page passes what it stored back to the frame
 without interpreting it.
 
 **A revision starts where the reader left off.** A widget whose meta names
-`revises` starts from the earlier card's kept values. Once the revision's
+`revises` starts from the earlier card's kept values, except its height and its
+locked answers: a redrawn widget asks afresh. Once the revision's
 result has settled, the earlier card is marked `revisedBy`, folds to one line
 with a toggle that opens it for that view, and its row's status says it was
 replaced. A reply copy disappears once a later card of the same turn revises it,

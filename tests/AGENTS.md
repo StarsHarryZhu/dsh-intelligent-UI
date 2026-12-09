@@ -72,8 +72,8 @@ need the build first: run `node build.js` before the suite.
   the frame's document.
 - `runtime.test.ts` — the frame runtime in jsdom: streaming without running,
   activation order, kept values, forms and markers, room kept for what
-  changes (with a stand-in layout), held sliders, theme, scroll inputs, and
-  messages.
+  changes (with a stand-in layout), held sliders, locked choices and their
+  record, theme, scroll inputs, and messages.
 - `client.test.tsx` — the browser half through its real registration: the frame,
   streaming, sending and links, scrolling over a frame, kept values, revisions,
   the tool row, cards from before the rewrite, Turn data, cards in the reply,
@@ -106,6 +106,9 @@ need the build first: run `node build.js` before the suite.
   built bundle.
 - 2026-11-22: `placement.test.ts`, and the isolation rules that keep the host's
   markup read and added to from one file only.
+- 2026-12-08: locked choices in `runtime.test.ts` (options, boxes a script
+  sends, forms, a record put back), the `answered` message in
+  `bridge.test.ts`, and its storage and revision in `client.test.tsx`.
 - 2026-11-27: `blocks.test.ts`, with the miscopied, repeated, and never-drawn
   blocks found in the CSE220 and AMS310 sessions.
 

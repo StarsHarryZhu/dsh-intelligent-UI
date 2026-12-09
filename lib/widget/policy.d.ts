@@ -22,6 +22,8 @@ export declare const LIMITS: {
     readonly maxStateChars: number;
     /** Characters of the JSON of the control values the frame keeps by element id. */
     readonly maxControlsChars: number;
+    /** Characters of the JSON of what the reader has answered in one widget. */
+    readonly maxAnsweredChars: number;
     /** Characters of one message a widget sends as the reader's next message. */
     readonly maxPromptChars: 4000;
     /** Characters of one runtime error the frame reports. */

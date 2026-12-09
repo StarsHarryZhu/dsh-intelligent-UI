@@ -85,6 +85,8 @@ them on every platform.
   that places a widget inside the answer.
 - 2026-11-27: the same section says a block never draws a widget, and that a
   later answer shows an earlier widget again with its block.
+- 2026-12-08: “Sending, links, and questions” and `forms.md` say that a choice
+  locks once it sends, and which sends lock.
 
 **Not done.**
 

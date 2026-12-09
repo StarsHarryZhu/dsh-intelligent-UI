@@ -85,7 +85,13 @@ Send:
 
 > Estimate the monthly payment on a $300,000 mortgage with sliders for the amount and the rate and a choice of term, and add a button that asks whether a shorter loan is better.
 
-Pass: the button sends its question as an ordinary user message, and the model answers it. Type some text in the composer first and press the button again: the question is still sent, and the draft stays in the composer exactly as typed. Pressed while a turn is running, the question waits in the queue and goes out when the turn ends.
+Pass: the button sends its question as an ordinary user message, and the model answers it. Type some text in the composer first and press the button again: the question is still sent, and the draft stays in the composer exactly as typed. Pressed while a turn is running, the question waits in the queue and goes out when the turn ends. The lone button stays enabled after it sends.
+
+Then send:
+
+> Give me one multiple-choice question about mortgages with four options as buttons.
+
+Pass: clicking one option sends it once; that option stays marked as chosen, the other three are disabled, and clicking them sends nothing. After a page reload the same option is still marked and the others still disabled.
 
 ## 7. A form sends several answers at once
 
@@ -93,7 +99,7 @@ Send:
 
 > Quiz me on basic chemistry: two fill-in blanks and one question with several correct options, all sent together.
 
-Pass: the reader fills in the blanks, ticks options, and presses the form's button; one user message arrives with the form's lead text and one `name: value` line per field, the ticked options by their labels. The model grades the answers. A second press does not send again if the widget locks itself, as `forms.md` teaches.
+Pass: the reader fills in the blanks, ticks options, and presses the form's button; one user message arrives with the form's lead text and one `name: value` line per field, the ticked options by their labels. The model grades the answers. The form then locks: its fields and button are disabled, the ticked options stay ticked and marked, a second press sends nothing, and a page reload shows it the same way.
 
 ## 8. A syntax error comes back before anything is shown
 

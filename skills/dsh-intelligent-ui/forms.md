@@ -22,8 +22,10 @@ reader would type: the letter and the option.
 </div>
 ```
 
-When the answer arrives, say whether it is right, explain in a sentence or two,
-and send the next question as a new widget if the set goes on.
+Once the reader clicks one, it stays marked as chosen and the others are
+disabled, after a reload too. When the answer arrives, say whether it is right,
+explain in a sentence or two, and send the next question as a new widget if the
+set goes on.
 
 ## Typed answers and several answers at once
 
@@ -75,7 +77,8 @@ if (dsh.state.get()?.sent) lock()
 ```
 
 The message is built before your handler runs, so disabling the fields in it is
-safe.
+safe. A form that holds a radio button, a checkbox, or a select locks itself once
+it sends; one of text fields only can be sent again.
 
 ## Choosing the shape
 

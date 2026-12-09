@@ -64,6 +64,14 @@ describe('messages from a frame are untrusted', () => {
     expect(readFrameMessage(from({ t: 'controls', value: { ['i'.repeat(129)]: 'x', ok: 'y' } }))).toEqual({ kind: 'controls', value: { ok: 'y' } })
   })
 
+  it('keeps a record of answers, dropping entries of the wrong shape', () => {
+    expect(readFrameMessage(from({ t: 'answered', value: { prompts: [1, -1, 2.5, 'x', 4], fields: [[0, true], [1, 'text'], [2, [0, 2]], [3, null], [4, { a: 1 }], [-1, true], [5]] } })))
+      .toEqual({ kind: 'answered', value: { prompts: [1, 4], fields: [[0, true], [1, 'text'], [2, [0, 2]], [3, null]] } })
+    expect(readFrameMessage(from({ t: 'answered', value: {} }))).toEqual({ kind: 'answered', value: { prompts: [], fields: [] } })
+    for (const value of [null, 'text', [1], 4]) expect(readFrameMessage(from({ t: 'answered', value })), String(value)).toBeUndefined()
+    expect(readFrameMessage(from({ t: 'answered', value: { prompts: [], fields: [[0, 'x'.repeat(LIMITS.maxAnsweredChars)]] } }))).toBeUndefined()
+  })
+
   it('cuts an error short and drops an empty one', () => {
     expect(readFrameMessage(from({ t: 'error', message: ' ReferenceError: a is not defined (line 4) ' }))).toEqual({ kind: 'error', message: 'ReferenceError: a is not defined (line 4)' })
     expect((readFrameMessage(from({ t: 'error', message: 'e'.repeat(5000) })) as { message: string }).message).toHaveLength(LIMITS.maxErrorChars)

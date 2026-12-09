@@ -9,7 +9,7 @@
  * @module dsh-intelligent-ui/client/bridge
  */
 
-import { CHANNEL, type Json, SCROLL_KEYS, type ScrollInput } from '../widget/messages.ts'
+import { type Answered, CHANNEL, type Json, readAnswered, SCROLL_KEYS, type ScrollInput } from '../widget/messages.ts'
 import { LIMITS } from '../widget/policy.ts'
 
 /** One checked request from a frame. */
@@ -19,6 +19,7 @@ export type FrameAction =
   | { kind: 'open'; url: string }
   | { kind: 'state'; value: Json }
   | { kind: 'controls'; value: Record<string, Json> }
+  | { kind: 'answered'; value: Answered }
   | { kind: 'error'; message: string }
   | { kind: 'ran' }
   | { kind: 'scroll'; input: ScrollInput; key?: string }
@@ -65,6 +66,10 @@ export function readFrameMessage(data: unknown): FrameAction | undefined {
       if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
       const entries = Object.entries(value).filter(([id, entry]) => id.length <= 128 && isControlValue(entry)).slice(0, MAX_CONTROLS)
       return { kind: 'controls', value: Object.fromEntries(entries) }
+    }
+    case 'answered': {
+      const value = readAnswered(jsonWithin(message.value, LIMITS.maxAnsweredChars))
+      return value === undefined ? undefined : { kind: 'answered', value }
     }
     case 'error': {
       if (typeof message.message !== 'string' || message.message.trim() === '') return undefined

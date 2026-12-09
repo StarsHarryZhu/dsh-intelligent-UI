@@ -299,6 +299,105 @@ describe('what a widget may ask of the page', () => {
   })
 })
 
+describe('a choice the reader sent', () => {
+  /** A question with three options, and a follow-up button of its own. */
+  const QUESTION = `<div class="card"><p>Which statistic?</p>
+<button id="a" data-prompt="A">A mean</button><button id="b" data-prompt="B">B median</button><button id="c" data-prompt="C">C mode</button></div>
+<button id="more" data-prompt="Explain the median">Explain ↗</button>`
+
+  /** A select-all question whose own script sends the boxes ticked. */
+  const BOXES = `<div class="card"><p>Select all that apply.</p>
+<label class="opt"><input type="checkbox" value="A"> A</label><label class="opt"><input type="checkbox" value="B"> B</label><label class="opt"><input type="checkbox" value="C"> C</label>
+<div class="row"><button id="go">Submit selected</button><span id="cnt">0 selected</span></div></div>
+<script>const boxes = [...document.querySelectorAll('.opt input')]
+boxes.forEach(b => b.addEventListener('change', () => { cnt.textContent = boxes.filter(x => x.checked).length + ' selected' }))
+go.addEventListener('click', () => { sendPrompt(boxes.filter(b => b.checked).map(b => b.value).join(', ')) })</script>`
+
+  it('keeps an option of a group chosen, and takes no other option of it', async () => {
+    const frame = await run(QUESTION)
+    const button = (id: string) => frame.document.getElementById(id) as HTMLButtonElement
+    button('b').click()
+    await frame.settle()
+    expect(['a', 'b', 'c'].map(id => button(id).disabled)).toEqual([true, true, true])
+    expect(button('b').hasAttribute('data-dsh-chosen')).toBe(true)
+    expect(button('b').getAttribute('aria-pressed')).toBe('true')
+    expect(button('a').hasAttribute('data-dsh-chosen')).toBe(false)
+    button('a').dispatchEvent(new frame.window.MouseEvent('click', { bubbles: true, cancelable: true }))
+    expect(frame.sent('send').map(message => message.text)).toEqual(['B'])
+    expect(frame.sent('answered').at(-1)?.value).toEqual({ prompts: [1], fields: [] })
+    // The follow-up beside the question is no choice: it stays, and asking it locks nothing more.
+    expect(button('more').disabled).toBe(false)
+    button('more').click()
+    button('more').click()
+    await frame.settle()
+    expect(button('more').disabled).toBe(false)
+    expect(frame.sent('send').map(message => message.text)).toEqual(['B', 'Explain the median', 'Explain the median'])
+    expect(frame.sent('answered')).toHaveLength(1)
+  })
+
+  it('keeps the boxes a script sent ticked, and the button that sent them, locked', async () => {
+    const frame = await run(BOXES)
+    const boxes = Array.from(frame.document.querySelectorAll<HTMLInputElement>('input[type=checkbox]'))
+    for (const index of [0, 2]) boxes[index]?.click()
+    ;(frame.document.getElementById('go') as HTMLButtonElement).click()
+    await frame.settle()
+    expect(frame.sent('send').map(message => message.text)).toEqual(['A, C'])
+    expect(boxes.map(box => [box.checked, box.disabled])).toEqual([[true, true], [false, true], [true, true]])
+    expect((frame.document.getElementById('go') as HTMLButtonElement).disabled).toBe(true)
+    const labels = Array.from(frame.document.querySelectorAll('label'))
+    expect(labels.map(label => label.hasAttribute('data-dsh-chosen'))).toEqual([true, false, true])
+    expect(frame.sent('answered').at(-1)?.value).toEqual({ prompts: [], fields: [[0, true], [1, false], [2, true], [3, null]] })
+  })
+
+  it('locks a form that sends a choice, but not one of text fields only', async () => {
+    const frame = await run(`<form id="pick" data-send="Answer"><label><input type="radio" name="p" value="x"> X</label><label><input type="radio" name="p" value="y"> Y</label><select name="s"><option>one</option><option>two</option></select><button id="go1">Send</button></form>
+<form id="num" data-send="Number"><input id="n" name="n" value="4"><button id="go2">Send</button></form>`)
+    const radios = Array.from(frame.document.querySelectorAll<HTMLInputElement>('input[type=radio]'))
+    radios[1]?.click()
+    const select = frame.document.querySelector('select') as HTMLSelectElement
+    select.selectedIndex = 1
+    const submit = (id: string) => frame.document.getElementById(id)?.dispatchEvent(new frame.window.Event('submit', { bubbles: true, cancelable: true }))
+    submit('pick')
+    submit('num')
+    await frame.settle()
+    expect(radios.map(radio => radio.disabled)).toEqual([true, true])
+    expect(select.disabled).toBe(true)
+    expect((frame.document.getElementById('n') as HTMLInputElement).disabled).toBe(false)
+    submit('pick')
+    submit('num')
+    expect(frame.sent('send').map(message => message.text)).toEqual(['Answer — P: y · S: two', 'Number — N: 4', 'Number — N: 4'])
+    expect(frame.sent('answered').at(-1)?.value).toEqual({ prompts: [], fields: [[0, false], [1, true], [2, [1]], [3, null]] })
+  })
+
+  it('never locks a choice that sends nothing', async () => {
+    const frame = await run('<label><input type="radio" name="v" id="v1" checked> Slow</label><label><input type="radio" name="v" id="v2"> Fast</label><p id="out"></p>')
+    ;(frame.document.getElementById('v2') as HTMLInputElement).click()
+    ;(frame.document.getElementById('v1') as HTMLInputElement).click()
+    await frame.settle()
+    expect(frame.document.querySelectorAll('[data-dsh-answered], :disabled')).toHaveLength(0)
+    expect(frame.sent('answered')).toEqual([])
+  })
+
+  it('shows the answers an earlier load locked, telling the widget, and sends nothing for it', async () => {
+    const frame = await run(QUESTION + BOXES, { answered: { prompts: [2], fields: [[4, true], [5, false], [6, true], [7, null], [99, true]] } })
+    const button = (id: string) => frame.document.getElementById(id) as HTMLButtonElement
+    expect(button('c').hasAttribute('data-dsh-chosen')).toBe(true)
+    expect(['a', 'b', 'c'].map(id => button(id).disabled)).toEqual([true, true, true])
+    expect(button('more').disabled).toBe(false)
+    const boxes = Array.from(frame.document.querySelectorAll<HTMLInputElement>('input[type=checkbox]'))
+    expect(boxes.map(box => [box.checked, box.disabled])).toEqual([[true, true], [false, true], [true, true]])
+    expect(frame.document.getElementById('cnt')?.textContent).toBe('2 selected')
+    expect(button('go').disabled).toBe(true)
+    for (const type of ['send', 'answered', 'controls']) expect(frame.sent(type), type).toEqual([])
+  })
+
+  it('sends nothing while the runtime itself moves the controls', async () => {
+    const frame = await run('<select id="s"><option>a</option><option>b</option></select><input id="t" type="checkbox"><script>s.addEventListener("change", () => { sendPrompt("picked " + s.value) }); t.addEventListener("change", () => { openLink("https://example.org/" + t.checked) })</script>')
+    expect(frame.sent('send')).toEqual([])
+    expect(frame.sent('open')).toEqual([])
+  })
+})
+
 describe('room for what changes', () => {
   /**
    * Open a frame with a stand-in layout, since jsdom has none: an element is 8

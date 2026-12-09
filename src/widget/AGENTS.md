@@ -52,7 +52,9 @@ browser half feeds it what the page shows.
 
 **The protocol is closed.** `messages.ts` lists every message each way; both
 sides mark them with `CHANNEL`, and the page reads what a frame sends only
-through `client/bridge.ts`.
+through `client/bridge.ts`. The one record both sides read, the choices a
+reader sent (`Answered`), is read by `readAnswered` on both, so the page
+stores and the frame restores the same shape.
 
 **API version.** The persisted meta envelope carries `version: API_VERSION`
 (2). Version 1 was the DIL program, which the browser now shows as its text
@@ -66,8 +68,9 @@ independent of it.
   kind, the Turn data key, the API versions, and the card id pattern.
 - `policy.ts` — the code and font hosts, the frame's sandbox tokens and content
   policy, the address check, and every limit.
-- `messages.ts` — the messages between a frame and the page, both ways, and the
-  scroll inputs a frame names with their keys and interval.
+- `messages.ts` — the messages between a frame and the page, both ways, the
+  record of the choices a reader sent and its reader, and the scroll inputs a
+  frame names with their keys and interval.
 - `libs.ts` — the shipped libraries, reading a code-host address, and matching
   it to a shipped file.
 - `normalize.ts` — cleaning a source into the fragment the frame shows: fences,
@@ -86,6 +89,8 @@ independent of it.
   from `lang/`, and the numeric routines moved to `src/frame/math.ts`.
 - Fifteen shipped libraries, each matched from cdnjs, jsDelivr, unpkg, and,
   where it has a module build, esm.sh (`tests/libs.test.ts`).
+- The record of locked choices, 2026-12-08: `Answered`, `readAnswered`, and
+  `LIMITS.maxAnsweredChars` (`tests/bridge.test.ts`).
 - Placement rules, 2026-11-27, moved out of `client/placement.ts` and widened:
   an earlier answer's widget shown again, a miscopied id, a block written
   before its call, and a block for a widget never drawn (`tests/blocks.test.ts`).

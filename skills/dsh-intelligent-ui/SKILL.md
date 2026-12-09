@@ -108,6 +108,12 @@ the way you describe.
 - `<form data-send="Lead">` sends `Lead — Label: value · …`, built from its
   named fields, as one message (`forms.md`).
 - Only a click inside the widget sends; a script cannot send on its own.
+- A choice locks once it sends. After the reader clicks one of several
+  `data-prompt` options, or sends a form, or a button beside checkboxes,
+  radios, or lists, those controls keep the state they were sent in and take
+  no other answer, after a reload too. Do not add a "change answer" control; to
+  ask again, draw a new widget. A lone `data-prompt` button, and a form of text
+  fields only, can be sent again.
 - A practice question never shows its answer or a "check" control. The answer
   belongs in your next reply, after the reader has answered.
 - `<a href>` and `openLink(url)` open a page in a new tab, after a click.

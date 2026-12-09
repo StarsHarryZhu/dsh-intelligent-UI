@@ -13,7 +13,8 @@ widget its helpers — `sendPrompt`, `openLink`, `dsh.state`, `dsh.math`,
 `dsh.theme` and the `dsh:theme` event — and the two markers that need no script,
 `data-prompt` on a button and `data-send` on a form. It reports the frame's
 height and the widget's errors. `reserve.ts` keeps room for what the widget
-changes, so its layout holds still. `base.css` makes bare HTML look like the host
+changes, so its layout holds still; `answers.ts` locks a choice once it has
+sent the reader's answer. `base.css` makes bare HTML look like the host
 and gives the model a small vocabulary of variables and classes; `math.ts` is
 the numeric library behind `dsh.math`.
 
@@ -73,7 +74,25 @@ the widget is measured afresh, and from then on a content change never shrinks
 an element below the largest size it has shown; changes before that touch are
 the widget's first render and are left alone. A change of the frame's width
 gives every room back and measures again, after any drag. Sliders themselves
-are never resized; the drag code holds them.
+are never resized; the drag code holds them. Nothing is sent or opened during
+the walk either, so a widget that asks on `change` does not ask by itself.
+
+**A choice locks once it sends.** `answers.ts` locks what an answer came from,
+and only when the answer holds a choice. A click that sends a `data-prompt`
+option whose nearest container holding two or more options is its group's own
+marks it chosen (`data-dsh-chosen`, `aria-pressed`) and disables the group; a
+lone `data-prompt` element has no group and stays. A `<form data-send>`, or a
+`sendPrompt` within a second of a click outside the options, locks the form's
+fields, or those in the nearest container that holds a box, a radio, or a list
+besides the clicked element, when a box, a radio, or a list is among them; a
+form of text fields only stays. The marks are set at once and the fields
+disabled once the event is done, so the widget's own handlers still read them;
+the label of each checked box or radio is marked chosen. The record (places of
+the chosen options among the `data-prompt` elements, and of each locked field
+among `input, select, textarea, button` with the state it was sent in) goes to
+the page as `answered` and comes back on the final render, where the runtime
+puts the fields back, fires `input` and `change` on those it changed, and locks
+them again, quietly. A choice that sends nothing never locks.
 
 **A dragged slider holds still.** From a primary `pointerdown` on an enabled
 range input until `pointerup`, `pointercancel`, or the frame's own `blur`, the
@@ -114,6 +133,8 @@ could be computed rather than show a wrong one.
   reader's scroll inputs, and errors.
 - `reserve.ts` — room kept for what changes: the walk through the controls'
   values, the sizes reserved, and the hold against shrinking.
+- `answers.ts` — choices the reader sent: which controls an answer came from,
+  locking them, and putting a kept record back.
 - `base.css` — the frame's base stylesheet: theme variables, styled elements,
   classes, colour ramps, and series colours.
 - `math.ts` — special functions and the calculus routines behind `dsh.math`:
@@ -128,13 +149,22 @@ could be computed rather than show a wrong one.
   engine, keeping its integrator, limits, and root finder and gaining a
   derivative that refuses corners (`tests/math.test.ts`).
 - Streaming, activation order, external script order, kept values, forms, both
-  markers, held sliders, room kept for what changes, theme changes, scroll
-  inputs, and error reporting are tested in jsdom
+  markers, held sliders, room kept for what changes, locked choices, theme
+  changes, scroll inputs, and error reporting are tested in jsdom
   (`tests/runtime.test.ts`), and every widget the skill teaches ran with no
   error in headless Chrome in both themes (`docs/VERIFY.md`, Part 1).
 
+- Locked choices, 2026-12-08: the reader asked that a sent choice stay as sent.
+  In headless Chrome, three widgets from the CSE220 and AMS310 sessions (four
+  `data-prompt` options, four boxes sent by a script, eight lists in a
+  `data-send` form) sent once, locked, refused a second answer, and came back
+  locked from their record; the skill's thirteen widgets ran with no error and
+  nothing locked.
+
 **Not done.**
 
+- An option the widget's own script sends from, without `data-prompt` and with
+  no box, radio, or list beside it, does not lock.
 - `dsh.math` has no series or symbolic routines; a widget that needs symbols
   loads math.js.
 

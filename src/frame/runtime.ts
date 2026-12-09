@@ -12,7 +12,8 @@
  *
  * It also gives the widget its helpers — `sendPrompt`, `openLink`, `dsh.state`,
  * `dsh.math` — keeps room for what the widget changes so its layout holds
- * still (`reserve.ts`), and reports the frame's height and the widget's errors. It runs
+ * still (`reserve.ts`), locks a choice once it has sent the reader's answer
+ * (`answers.ts`), and reports the frame's height and the widget's errors. It runs
  * in the same frame as the widget's code, so it guards nothing from that code:
  * the page checks every message it receives.
  * @module dsh-intelligent-ui/frame/runtime
@@ -21,6 +22,7 @@
 import { LIMITS } from '../widget/policy.ts'
 import { CHANNEL, type FromFrame, type Json, SCROLL_INTERVAL_MS, SCROLL_KEYS, type ScrollInput, type ShippedText, type Unmarked } from '../widget/messages.ts'
 import { scriptBlocks } from '../widget/scan.ts'
+import { createAnswers } from './answers.ts'
 import * as math from './math.ts'
 import { createReserver } from './reserve.ts'
 
@@ -55,10 +57,11 @@ export interface Runtime {
 export function boot(win: FrameWindow): Runtime {
   const doc = win.document
   const parent = win.parent
-  // While the reserver walks the controls through their values, nothing the widget keeps goes out.
+  // While the runtime moves controls itself — the reserver walking them through their
+  // values, or an earlier answer put back — nothing the widget keeps or asks goes out.
   let quiet = false
   const post = (message: Outgoing): void => {
-    if (quiet && (message.t === 'state' || message.t === 'controls')) return
+    if (quiet && (message.t === 'state' || message.t === 'controls' || message.t === 'answered' || message.t === 'send' || message.t === 'open')) return
     try {
       parent.postMessage({ channel: CHANNEL, ...message }, '*')
     } catch {
@@ -67,6 +70,20 @@ export function boot(win: FrameWindow): Runtime {
   }
   let saved: Json | undefined
   let controls: Record<string, Json> = {}
+  let answered: unknown
+  // The element the reader last clicked, so a script's sendPrompt knows which fields it answers from.
+  let clicked: { target: Element; at: number } | undefined
+  const quietly = (run: () => void): void => {
+    const before = saved
+    quiet = true
+    try {
+      run()
+    } finally {
+      quiet = false
+      saved = before
+    }
+  }
+  const answers = createAnswers(doc, (run) => { win.setTimeout(run, 0) }, (record) => { post({ t: 'answered', value: record }) })
   let ran = false
   let activating = false
   let html = ''
@@ -86,7 +103,12 @@ export function boot(win: FrameWindow): Runtime {
   }
 
   // --- helpers the widget calls ------------------------------------------
-  win.sendPrompt = (text: unknown): void => { post({ t: 'send', text: String(text ?? '') }) }
+  win.sendPrompt = (text: unknown): void => {
+    post({ t: 'send', text: String(text ?? '') })
+    // Sent from the reader's click on a button beside boxes, radios, or lists: those answered.
+    const from = clicked !== undefined && win.performance.now() - clicked.at < 1000 ? clicked.target : undefined
+    if (from !== undefined && !quiet && from.closest('[data-prompt]') === null && !answers.locked(from)) answers.fields(from)
+  }
   win.openLink = (url: unknown): void => { post({ t: 'open', url: String(url ?? '') }) }
   const state = {
     get: (): Json | undefined => (saved === undefined ? undefined : JSON.parse(JSON.stringify(saved)) as Json),
@@ -149,6 +171,7 @@ export function boot(win: FrameWindow): Runtime {
   // --- links, prompts, forms, and kept controls ---------------------------
   win.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null
+    if (target !== null) clicked = { target, at: win.performance.now() }
     const link = target?.closest('a[href]')
     if (link instanceof HTMLAnchorElement) {
       const href = link.getAttribute('href') ?? ''
@@ -159,16 +182,27 @@ export function boot(win: FrameWindow): Runtime {
     }
     const sender = target?.closest('[data-prompt]')
     if (sender !== null && sender !== undefined && !(sender instanceof HTMLFormElement)) {
+      // An option of a group already answered takes no other answer.
+      if (answers.locked(sender)) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        return
+      }
       const text = sender.getAttribute('data-prompt') ?? ''
-      if (text.trim() !== '') post({ t: 'send', text: text.trim() })
+      if (text.trim() === '') return
+      post({ t: 'send', text: text.trim() })
+      answers.option(sender)
     }
   }, true)
   doc.addEventListener('submit', (event) => {
     const form = event.target
     if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-send')) return
     event.preventDefault()
+    if (form.querySelector('[data-dsh-answered]') !== null) return
     const text = formMessage(form)
-    if (text !== '') post({ t: 'send', text })
+    if (text === '') return
+    post({ t: 'send', text })
+    answers.fields(form)
   }, true)
   let controlsQueued = false
   const keep = (event: Event): void => {
@@ -203,16 +237,7 @@ export function boot(win: FrameWindow): Runtime {
   // the layout when the pointer lets go.
   let held: Held | undefined
   const reserver = createReserver(win, doc, {
-    quietly: (run) => {
-      const before = saved
-      quiet = true
-      try {
-        run()
-      } finally {
-        quiet = false
-        saved = before
-      }
-    },
+    quietly,
     dragging: () => held !== undefined,
   })
   const repin = (): void => {
@@ -369,6 +394,7 @@ export function boot(win: FrameWindow): Runtime {
     setReadyState(doc, 'complete')
     win.dispatchEvent(new Event('load'))
     replay()
+    quietly(() => { answers.restore(answered) })
     reserver.start()
     post({ t: 'ran' })
     scheduleHeight()
@@ -395,6 +421,7 @@ export function boot(win: FrameWindow): Runtime {
     if (message.t !== 'render' || typeof message.html !== 'string') return
     if (message.state !== undefined) saved = message.state as Json
     if (typeof message.controls === 'object' && message.controls !== null) controls = { ...(message.controls as Record<string, Json>) }
+    if (message.answered !== undefined) answered = message.answered
     if (ran || doc.body === null) return
     observe()
     if (message.html !== html || message.final === true) {

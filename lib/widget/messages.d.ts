@@ -43,6 +43,8 @@ export type ToFrame = {
     state?: Json;
     /** Saved control values by element id. */
     controls?: Record<string, Json>;
+    /** What the reader has already answered, to show as chosen and locked. */
+    answered?: Answered;
 } | {
     channel: typeof CHANNEL;
     t: 'libs';
@@ -71,6 +73,10 @@ export type FromFrame = {
     value: Record<string, Json>;
 } | {
     channel: typeof CHANNEL;
+    t: 'answered';
+    value: Answered;
+} | {
+    channel: typeof CHANNEL;
     t: 'error';
     message: string;
 } | {
@@ -82,6 +88,34 @@ export type FromFrame = {
     input: ScrollInput;
     key?: string;
 };
+/**
+ * The choices a reader has sent from a widget. Once an option of a group, or a
+ * set of fields holding a choice, has sent the reader's answer, those controls
+ * stay as they were sent and take no other answer. Elements are named by their
+ * place in the widget, which is the same on every load because the source is.
+ */
+export interface Answered {
+    /** Places of the chosen options among the widget's `data-prompt` elements, in document order. */
+    prompts: number[];
+    /**
+     * Each locked field: its place among the widget's `input`, `select`,
+     * `textarea`, and `button` elements, and the state it was sent in — checked
+     * for a box or a radio, the chosen option places of a list, the text of a
+     * field, or null for a button.
+     */
+    fields: Array<[number, AnsweredState]>;
+}
+/** The state one locked field was sent in. */
+export type AnsweredState = boolean | string | number[] | null;
+/** Most options, and most fields, one record of answers names. */
+export declare const MAX_ANSWERED_ENTRIES = 500;
+/**
+ * Read a record of answers, as the page checks one from a frame and the frame
+ * reads one handed back: entries of the wrong shape are dropped.
+ * @param value - the posted or kept value.
+ * @returns the record, or undefined when it is not one at all.
+ */
+export declare function readAnswered(value: unknown): Answered | undefined;
 /**
  * How the reader started to scroll inside a frame. A frame's input events never
  * reach the page, yet a frame that cannot scroll passes the scroll itself on to
