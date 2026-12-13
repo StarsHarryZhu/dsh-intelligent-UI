@@ -160,7 +160,7 @@ steps of 4px. The stylesheet styles only the chrome around a widget: inside the
 frame, `src/frame/base.css` applies.
 
 **One bundle, three platforms, no platform branches.** This bundle serves the web
-UI and both desktop apps of 0.2.1-rc.1 and later; add no platform-specific code
+UI and both desktop apps of 0.3.0; add no platform-specific code
 here and let nothing branch on the operating system.
 
 **No harness client package.** Host controls are matched by copying their look

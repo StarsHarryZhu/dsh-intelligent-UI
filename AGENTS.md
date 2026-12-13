@@ -30,8 +30,8 @@ metadata; the skill row registers one skill, `dsh-intelligent-ui`, which teaches
 the model when and how to draw. The browser half draws each widget in the reply
 as a Chat node of its own, outside the process a finished turn folds, so it sits
 between the text written before the call and the text written after it, growing
-as the arguments stream. It supports DeepSeek Harness 0.2.1-rc.1 and later within
-0.2.x on all three hosts it serves — the web UI, the macOS desktop app, and the
+as the arguments stream. It supports DeepSeek Harness 0.3.0, its prereleases
+included, on all three hosts it serves — the web UI, the macOS desktop app, and the
 Windows desktop app — through one `dsh.client` declaration, because the desktop
 apps wrap the same web client.
 
@@ -138,8 +138,10 @@ refuses a file that does not match.
 **Three platforms, one registration.** The plugin must work on the web UI, the
 macOS desktop app, and the Windows desktop app. `dsh.client.platform` is `"web"`
 — the only value the module registry serves — and that one declaration is also
-what both desktop apps load. `engines.dsh` is `>=0.2.1-rc.1 <0.3.0-0`, the range
-the host enforces. Nothing branches on the operating system. The package
+what both desktop apps load. `engines.dsh` is `>=0.3.0-0 <0.3.1-0`, the range
+the host enforces with prereleases included; the `@deepseek-ai/dsh-tools` peer
+matches it. The 0.3 hosts run React 19 from the module table, which also
+provides `react-dom`, so the manifest declares no `dsh.client.external`. Nothing branches on the operating system. The package
 installs from a git checkout without a build step, so `lib/` is committed, no
 install-time script exists, line endings are pinned by `.gitattributes`, and the
 repository holds no symbolic link.
@@ -274,6 +276,19 @@ run` is the full check. `lib/` is generated: edit `src/`, never `lib/`.
   stands wherever the answer writes a ```widget block holding its card id; the
   result hands the model that block (`tests/placement.test.ts`,
   `tests/client.test.tsx`, `docs/VERIFY.md` step 4).
+- DeepSeek Harness 0.3.0, 2026-12-13: `engines.dsh` and the dsh-tools peer
+  became `>=0.3.0-0 <0.3.1-0`, and the React dev pins 19.3, at the reader's
+  request. The upgrade guides from 0.2.2-rc.4 to 0.3.0-alpha.1 change nothing
+  the plugin uses: `ctx.tools.register`, `defineTool`, the skill provider, the
+  `tool.call.toolview` and `conversation.chat.node` slots, `uiConversation`
+  Definitions, `conversation.send`, and the four DOM hooks are as before, and
+  `react-dom` is in the 0.3 module table. The three type checks and the suite
+  pass against React 19.3 with no React warning. In a separate 0.3.0-rc.1 web
+  instance (the desktop app's own CLI, a scratch home), two replayed sessions
+  loaded the plugin with no console error: widgets drew, three stood at their
+  blocks with the blocks hidden, an option locked once sent, and a send reached
+  the host's `conversation.send`, which refused it there only because that
+  instance had no model or preset.
 - Choices that stay as sent, 2026-12-08: the reader asked that a single or
   multiple choice keep its state once chosen and take no other answer. Once a
   `data-prompt` option of a group, a `data-send` form, or a script's button

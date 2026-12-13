@@ -2,7 +2,7 @@
 
 The unit suite proves the host check, the tool, the frame runtime in jsdom, and the browser half in jsdom with real React. It cannot prove what a reader sees in the running harness, because that needs the harness serving this bundle and a model writing widgets. This checklist closes that gap in three parts: the web UI, the desktop apps (macOS and Windows), and what only Windows can show. Work each part top to bottom; a later step assumes the earlier ones passed.
 
-The plugin requires DeepSeek Harness 0.2.1-rc.1 or later (`engines.dsh` `>=0.2.1-rc.1 <0.3.0-0`) and supports three hosts: the web UI, the macOS desktop app, and the Windows desktop app. All three parts are required. Only the macOS desktop app has run the sandboxed engine live, on 2026-11-17; see "Recorded runs".
+The plugin requires DeepSeek Harness 0.3.0, its prereleases included (`engines.dsh` `>=0.3.0-0 <0.3.1-0`), and supports three hosts: the web UI, the macOS desktop app, and the Windows desktop app. All three parts are required. Only the macOS desktop app has run the sandboxed engine live, on 2026-11-17; see "Recorded runs".
 
 The prompts below cost a few model calls. Run them in a new session whose title marks it as a test, and keep it afterwards as a record. Automation that types into the composer may drop Chinese text; write the prompt in English and add "Reply in Chinese" where the step needs Chinese.
 
@@ -177,7 +177,7 @@ The desktop apps wrap the same web client and load the same `dsh.client` declara
 
 The desktop app keeps its own profile, `~/.dsh/profiles/desktop` (on Windows `%USERPROFILE%\.dsh\profiles\desktop`), so a plugin installed for the web UI is not installed there. Install it from the app itself, on either platform: Settings → Plugins → 添加插件 / Add plugin, with the GitHub URL `https://github.com/StarsHarryZhu/dsh-intelligent-UI`. On Windows, `git` must be on `PATH`. Recent apps manage the desktop profile themselves and refuse changes from the command line.
 
-Pass: the install reports success with no compatibility error (a host older than 0.2.1-rc.1 is refused, which is expected). Restart the app, then open an existing conversation and confirm it still loads before going on.
+Pass: the install reports success with no compatibility error (a host outside 0.3.0 is refused, which is expected). Restart the app, then open an existing conversation and confirm it still loads before going on.
 
 ## D2. The plugin is live
 

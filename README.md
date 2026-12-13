@@ -6,7 +6,7 @@ Interactive widgets in DeepSeek Harness chats, the way Claude and ChatGPT draw t
 
 | | |
 |---|---|
-| Requires | DeepSeek Harness **>= 0.2.1-rc.1** (below 0.3.0) |
+| Requires | DeepSeek Harness **0.3.0**, its prereleases included (below 0.3.1) |
 | Platforms | Web UI, macOS desktop app, and Windows desktop app — one bundle, because both desktop apps load the same web client |
 | Verified | This engine: the unit suite, headless Chrome on the built bundle, and two live runs on the macOS desktop app — a model-written widget drew with its shipped Chart.js offline and its button sent the next message; later, three widgets stood inside the answer at their blocks and four redraws replaced earlier cards. Web UI and Windows live runs are pending (`docs/VERIFY.md`) |
 | Install | Settings → Plugins → Add plugin → `https://github.com/StarsHarryZhu/dsh-intelligent-UI` (needs `git` on `PATH`), then restart the harness and reload the page |

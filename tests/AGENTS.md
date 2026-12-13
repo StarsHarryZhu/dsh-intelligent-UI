@@ -106,6 +106,7 @@ need the build first: run `node build.js` before the suite.
   built bundle.
 - 2026-11-22: `placement.test.ts`, and the isolation rules that keep the host's
   markup read and added to from one file only.
+- 2026-12-13: `manifest.test.ts` pins the 0.3.0 range, prereleases included.
 - 2026-12-08: locked choices in `runtime.test.ts` (options, boxes a script
   sends, forms, a record put back), the `answered` message in
   `bridge.test.ts`, and its storage and revision in `client.test.tsx`.

@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| 版本要求 | DeepSeek Harness **>= 0.2.1-rc.1**（低于 0.3.0） |
+| 版本要求 | DeepSeek Harness **0.3.0**，含其预发布版（低于 0.3.1） |
 | 平台 | 网页版、macOS 桌面版、Windows 桌面版——同一份构建，两个桌面版加载的就是同一个网页客户端 |
 | 已验证 | 新引擎：单元测试、构建产物在无头 Chrome 里的检查，以及 macOS 桌面版上的两次实测——模型写的界面画出来了，自带的 Chart.js 离线加载，按钮把下一条消息发了出去；后来，三张卡片按正文里的块放进了回答，四次重画替换了旧卡片。网页版和 Windows 的实测还没做（见 `docs/VERIFY.md`） |
 | 安装 | 设置 → 插件 → 添加插件 → `https://github.com/StarsHarryZhu/dsh-intelligent-UI`（需要 `PATH` 里有 `git`），然后重启 harness 并刷新页面 |

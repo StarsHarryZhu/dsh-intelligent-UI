@@ -41,7 +41,8 @@ the checkout is not the `deepseek-harness` directory beside `my_plugins`; then
 
 **Done.**
 
-- Links TypeScript 6, vitest 4, React 18.3.1, react-dom, their types, jsdom,
+- Links TypeScript 6, vitest 4, React and react-dom (whatever the checkout
+  pins: 19.3 from a 0.3 checkout, 18.3 from an older one), their types, jsdom,
   Testing Library, `@deepseek-ai/cordis`, and `@deepseek-ai/dsh-tools`, and
   reports each link it made, kept, or moved.
 - `vendor.mjs` (2026-11-17) downloads and checks the fifteen pinned libraries;
