@@ -78,6 +78,8 @@ the way you describe.
   reads in light and dark. Text sits on the transparent background; use a
   `card` only to group.
 - Format numbers with `toLocaleString` or `Intl.NumberFormat`, and round them.
+- Write formulas as LaTeX (`$…$`, `$$…$$`, `\(…\)`, `\[…\]`) and load nothing:
+  the frame typesets all text, even what scripts set, but not SVG or canvas.
 - Animate with `requestAnimationFrame`, give the reader a pause control, and
   start paused when `matchMedia('(prefers-reduced-motion: reduce)')` matches.
 
@@ -90,7 +92,7 @@ the way you describe.
   anything else worth keeping, such as a board or a list the reader built, call
   `dsh.state.set(value)` on each change and start from `dsh.state.get()`.
 - Use a library for what it does well: Chart.js for standard charts, D3 for
-  custom charts and maps, ECharts for dense dashboards, KaTeX for formulas,
+  custom charts and maps, ECharts for dense dashboards,
   Mermaid for flowcharts and sequence diagrams, Three.js for 3D, Matter.js for
   physics, Tone.js for sound, highlight.js for code, marked for Markdown. The
   versions the tool description lists ship with the plugin and work offline;
@@ -98,8 +100,7 @@ the way you describe.
   loads from its code host while the reader is online.
 - Keep data in the widget. The frame reaches only the code hosts; it cannot see
   the conversation, the reader's files, or other sites.
-- Keep it short: build repeated parts in a loop instead of writing them out. A
-  long widget streams in slowly.
+- Keep it short: build repeated parts in a loop. A long widget streams slowly.
 
 ## Sending, links, and questions
 
@@ -148,7 +149,7 @@ Read these from this skill's base directory when the widget needs them:
   controls, tables, and maps.
 - `diagrams.md`: SVG diagrams with the colour ramps, arrows, clickable parts,
   and Mermaid.
-- `math.md`: formulas with KaTeX, function plots, and `dsh.math` for integrals,
+- `math.md`: formulas, function plots, and `dsh.math` for integrals,
   derivatives, limits, and roots.
 - `forms.md`: practice questions, typed answers, several answers in one
   message, and checklists.

@@ -276,6 +276,14 @@ run` is the full check. `lib/` is generated: edit `src/`, never `lib/`.
   stands wherever the answer writes a ```widget block holding its card id; the
   result hands the model that block (`tests/placement.test.ts`,
   `tests/client.test.tsx`, `docs/VERIFY.md` step 4).
+- LaTeX typeset in any text, 2026-12-14: the reader asked for it, because
+  models wrote formulas without loading KaTeX and they showed as source. The
+  page sends the shipped KaTeX to every widget whose source may show a formula,
+  and the frame typesets `$…$`, `\(…\)`, `$$…$$`, `\[…\]`, and display
+  environments in every text node, also text a script writes later, leaving
+  prices, code, form fields, SVG, and `[data-no-math]` as written; form labels
+  send the formula as written. The description, `SKILL.md`, and `math.md` tell
+  the model to write LaTeX and load nothing (`src/frame/AGENTS.md`).
 - DeepSeek Harness 0.3.0, 2026-12-13: `engines.dsh` and the dsh-tools peer
   became `>=0.3.0-0 <0.3.1-0`, and the React dev pins 19.3, at the reader's
   request. The upgrade guides from 0.2.2-rc.4 to 0.3.0-alpha.1 change nothing

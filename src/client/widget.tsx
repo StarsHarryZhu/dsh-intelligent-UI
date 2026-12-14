@@ -16,6 +16,7 @@ import { type Answered, CHANNEL, type Json, SCROLL_INTERVAL_MS, type ScrollInput
 import { normalizeSource } from '../widget/normalize.ts'
 import { FRAME_SANDBOX } from '../widget/policy.ts'
 import { addresses, moduleAddresses } from '../widget/scan.ts'
+import { mentionsTex, TEX_FILES } from '../widget/tex.ts'
 import { readFrameMessage, type FrameAction } from './bridge.ts'
 import { copyText } from './clipboard.ts'
 import { frameDocument, type FrameParts } from './document.ts'
@@ -245,9 +246,13 @@ function WidgetFrame(props: FrameProps): ReactNode {
 
   // Shipped copies of the libraries a widget names go to its frame as soon as
   // their addresses appear, so a widget still streaming in draws with them too.
+  // KaTeX goes too whenever the source may show a formula: the frame typesets
+  // every formula in the widget's text, and loads it only when it finds one.
   const sendLibraries = useCallback((html: string): Promise<void> => {
     const state = live.current
-    const urls = [...addresses(html).map(entry => entry.url), ...moduleAddresses(html)].filter(url => !state.asked.has(url))
+    const named = [...addresses(html).map(entry => entry.url), ...moduleAddresses(html)]
+    if (!TEX_FILES.every(url => state.asked.has(url)) && mentionsTex(html)) named.push(...TEX_FILES)
+    const urls = named.filter(url => !state.asked.has(url))
     if (urls.length === 0) return state.libraries
     for (const url of urls) state.asked.add(url)
     const arriving = state.props.env.loadLibraries(urls)

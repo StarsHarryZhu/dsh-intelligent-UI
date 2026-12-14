@@ -1,4 +1,4 @@
-/** Bundled client modules (28):
+/** Bundled client modules (29):
  *   client/bridge.js
  *   client/card-node.js
  *   client/chunks.js
@@ -27,4 +27,5 @@
  *   widget/normalize.js
  *   widget/policy.js
  *   widget/scan.js
+ *   widget/tex.js
  */

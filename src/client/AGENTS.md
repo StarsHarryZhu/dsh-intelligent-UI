@@ -74,7 +74,9 @@ the widget opens with, and never changes, so the frame never reloads while the
 source streams or settles. A streamed source is posted at most every
 `STREAM_INTERVAL_MS` and marked not final, so the runtime shows it without
 running scripts or handlers; the settled source is posted at once, marked final,
-after the shipped libraries it names have been sent. A settled widget's frame
+after the shipped libraries it names have been sent, and KaTeX too whenever the
+source may show a formula (`mentionsTex`), because the frame typesets LaTeX in
+any text. A settled widget's frame
 mounts only when it comes within `NEAR_MARGIN` of the viewport, at the height
 it last had. The frame element's `color-scheme` follows the theme, so a dark
 frame stays transparent over the chat.
@@ -200,6 +202,8 @@ forbidden.
 
 **Done.**
 
+- KaTeX for every widget that may show a formula, 2026-12-14
+  (`tests/client.test.tsx`).
 - `apply(ctx)` registers the row, the card node renderer and its Definition, the
   turn-data Definition, the copy, and the stylesheet, each as an effect
   (`tests/client.test.tsx`).

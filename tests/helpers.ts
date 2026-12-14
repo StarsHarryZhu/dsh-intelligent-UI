@@ -29,3 +29,20 @@ export function bundledText(id: string): string {
   if (match === null) throw new Error(`module ${id} is not a text module`)
   return JSON.parse(match[1] as string) as string
 }
+
+/**
+ * One file of a shipped library, read from the chunk the build wrote, such as
+ * KaTeX's script.
+ * @param id - the library id, such as `katex`.
+ * @param path - the file's path in the library, such as `dist/katex.min.js`.
+ * @returns the file's text.
+ */
+export function shippedFile(id: string, path: string): string {
+  const chunk = readFileSync(join(ROOT, 'lib', `client.lib-${id}.js`), 'utf8')
+  let files: Record<string, string> | undefined
+  const loader = { load: (entry: { factory: () => { files: Record<string, string> } }) => { files = entry.factory().files } }
+  new Function('window', chunk)({ __ModuleLoader__: loader })
+  const text = files?.[path]
+  if (typeof text !== 'string') throw new Error(`the ${id} chunk has no ${path}`)
+  return text
+}

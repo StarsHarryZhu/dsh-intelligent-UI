@@ -73,6 +73,12 @@ Pass:
 - With the plugin disabled (step 16), each place shows a code block holding the card id.
 - No code block in the session shows a bare card id, even where the model wrote one for a widget it did not draw. A later answer that writes an earlier widget's block shows that widget there.
 
+Then send:
+
+> Explain the quadratic formula with a widget: a slider for a, b, and c each, the formula for the roots, and the roots for the current values written as LaTeX. Reply in Chinese.
+
+Pass: every formula in the widget is typeset, including the roots the sliders change, without the widget loading KaTeX itself; a price or a dollar amount in plain text stays as written; moving a slider redraws the formula with no source shown in between.
+
 ## 5. Shipped libraries load from the plugin
 
 With the network panel open, reload the page and scroll to the widget of step 4.

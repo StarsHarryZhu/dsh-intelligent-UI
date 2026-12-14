@@ -39,6 +39,8 @@ export interface ReserveHooks {
   quietly(run: () => void): void
   /** Whether the reader is dragging a slider now; a new measure waits until the drag ends. */
   dragging(): boolean
+  /** Finish what the widget's own change set going, such as its formulas, before it is measured. */
+  settle(): void
 }
 
 /** The room keeper of one frame. */
@@ -237,6 +239,7 @@ export function createReserver(win: Window & typeof globalThis, doc: Document, h
     if (walks.length === 0) return
     const touched = new Set<Element>()
     const note = (): void => {
+      hooks.settle()
       for (const element of touchedBy(observer?.takeRecords() ?? [], true)) touched.add(element)
       for (const element of touched) measure(element)
     }

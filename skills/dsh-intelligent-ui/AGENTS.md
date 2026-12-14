@@ -63,7 +63,7 @@ them on every platform.
   ECharts, and tables.
 - `diagrams.md` — hand-written SVG with the colour ramps, Mermaid in the chat's
   theme, and choosing between them.
-- `math.md` — formulas with KaTeX, plotting a function, `dsh.math`, typed
+- `math.md` — formulas written as LaTeX, plotting a function, `dsh.math`, typed
   expressions with math.js, and what makes a good math widget.
 - `forms.md` — one question answered by clicking, typed and several answers at
   once with `data-send`, locking a sent form, and checklists that count.
@@ -87,6 +87,9 @@ them on every platform.
   later answer shows an earlier widget again with its block.
 - 2026-12-08: “Sending, links, and questions” and `forms.md` say that a choice
   locks once it sends, and which sends lock.
+- 2026-12-14: “Designing one” and `math.md` say to write formulas as LaTeX in
+  the text and load nothing, since the frame typesets them, and where text stays
+  as written; KaTeX left the list of libraries to load.
 
 **Not done.**
 

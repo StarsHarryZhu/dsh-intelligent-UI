@@ -9,8 +9,9 @@ import { JSDOM, VirtualConsole } from 'jsdom'
 import { describe, expect, it } from 'vitest'
 import { frameDocument } from '../src/client/document.ts'
 import { CHANNEL } from '../src/widget/messages.ts'
+import { TEX_SCRIPT } from '../src/widget/tex.ts'
 import { framePolicy, LIMITS } from '../src/widget/policy.ts'
-import { bundledText } from './helpers.ts'
+import { bundledText, shippedFile } from './helpers.ts'
 
 const PARTS = { runtime: bundledText('frame/main.runtime'), css: bundledText('frame/base.css'), policy: framePolicy() }
 
@@ -296,6 +297,65 @@ describe('what a widget may ask of the page', () => {
     frame.document.getElementById('f')?.dispatchEvent(new frame.window.Event('submit', { bubbles: true, cancelable: true }))
     expect(frame.window.handled).toBe(true)
     expect(frame.sent('send')).toEqual([])
+  })
+})
+
+describe('formulas in the widget\'s text', () => {
+  const KATEX = shippedFile('katex', 'dist/katex.min.js')
+
+  /** Run a widget in a frame that already has the shipped KaTeX, as a widget that loaded it would. */
+  async function typeset(html: string): Promise<Frame> {
+    const frame = openFrame()
+    await frame.settle()
+    frame.window.eval(KATEX)
+    frame.post({ t: 'render', html, final: true })
+    await frame.settle()
+    return frame
+  }
+  const formulas = (frame: Frame): Array<string | null> => Array.from(frame.document.querySelectorAll('.dsh-tex'), element => element.getAttribute('data-tex'))
+
+  it('typesets every delimiter in the text, keeping the formula as written', async () => {
+    const frame = await typeset('<p>Area $x^2$ and \\(\\frac{a}{b}\\)</p><p>$$\\int_0^1 x\\,dx$$</p><p>\\[e^{i\\pi}+1=0\\]</p>')
+    expect(formulas(frame)).toEqual(['$x^2$', '\\(\\frac{a}{b}\\)', '$$\\int_0^1 x\\,dx$$', '\\[e^{i\\pi}+1=0\\]'])
+    expect(frame.document.querySelectorAll('.dsh-tex .katex')).toHaveLength(4)
+    expect(frame.document.querySelectorAll('.dsh-tex .katex-display')).toHaveLength(2)
+    expect(frame.document.body.textContent).toContain('Area ')
+    expect(frame.sent('error')).toEqual([])
+  })
+
+  it('typesets what a script writes later, before the reserver measures it', async () => {
+    const frame = await typeset(`<input id="n" type="range" min="1" max="3" value="1"><p id="out"></p>
+<script>const show = () => { out.textContent = 'Square: $' + n.value + '^2$' }; n.addEventListener('input', show); show()</script>`)
+    expect(formulas(frame)).toEqual(['$1^2$'])
+    const input = frame.document.getElementById('n') as HTMLInputElement
+    input.value = '3'
+    input.dispatchEvent(new frame.window.Event('input', { bubbles: true }))
+    await frame.settle()
+    expect(formulas(frame)).toEqual(['$3^2$'])
+  })
+
+  it('leaves prices, code, fields, drawings, and marked text as written', async () => {
+    const frame = await typeset(`<p id="price">It costs $5 and $10.</p><code>$x$</code><pre>\\(y\\)</pre>
+<textarea>$z$</textarea><svg><text>$w$</text></svg><p data-no-math>$v$</p><p>$\\frac{1$</p>`)
+    expect(formulas(frame)).toEqual([])
+    expect(frame.document.getElementById('price')?.textContent).toBe('It costs $5 and $10.')
+    expect(frame.document.body.textContent).toContain('$\\frac{1$')
+  })
+
+  it('sends a label as written, not as KaTeX drew it', async () => {
+    const frame = await typeset(`<form data-send="Pick"><fieldset><legend>Which is $\\frac{d}{dx}x^2$?</legend>
+<label><input type="radio" name="answer" checked> $2x$</label><label><input type="radio" name="answer"> $x$</label></fieldset><button>Send</button></form>`)
+    expect(formulas(frame)).toHaveLength(3)
+    frame.document.querySelector('button')?.click()
+    await frame.settle()
+    expect(frame.sent('send').map(message => message.text)).toEqual(['Pick — Which is $\\frac{d}{dx}x^2$?: $2x$'])
+  })
+
+  it('shows a formula as written when no KaTeX is at hand', async () => {
+    const frame = await run('<p id="p">Area $x^2$</p>')
+    expect(formulas(frame)).toEqual([])
+    expect(frame.document.getElementById('p')?.textContent).toBe('Area $x^2$')
+    expect(frame.document.querySelector(`script[src="${TEX_SCRIPT}"]`)).toBeNull()
   })
 })
 

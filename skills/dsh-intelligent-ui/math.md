@@ -1,28 +1,35 @@
 # Math widgets
 
-## Formulas with KaTeX
+## Formulas
 
-Typeset with KaTeX rather than writing math as text. For a few formulas, call
-`katex.render`; for formulas inside prose, load auto-render and write `$…$` and
-`$$…$$` in the HTML.
+Write LaTeX straight into the widget's text: `$…$` or `\(…\)` inline, `$$…$$`
+or `\[…\]` on a line of their own, and `\begin{aligned}…\end{aligned}` and the
+other display environments as they are. The frame typesets every formula with
+the shipped KaTeX, also in text a script writes later, so a formula that follows
+a slider needs only `textContent`. Load nothing for it, and do not call
+auto-render.
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16/dist/katex.min.css">
 <p>The area under $f(x) = x^2$ from $0$ to $a$ is</p>
-<p id="result">$$\int_0^{a} x^2\,dx = \frac{a^3}{3}$$</p>
-<script src="https://cdn.jsdelivr.net/npm/katex@0.16/dist/katex.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/katex@0.16/dist/contrib/auto-render.min.js"></script>
+<p id="result"></p>
+<label>$a$ <input id="a" type="range" min="1" max="5" value="2"></label>
 <script>
-renderMathInElement(document.body, {
-  delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
-  throwOnError: false,
-})
+const a = document.getElementById('a')
+const show = () => {
+  result.textContent = '$$\\int_0^{' + a.value + '} x^2\\,dx = \\frac{' + a.value ** 3 + '}{3}$$'
+}
+a.addEventListener('input', show)
+show()
 </script>
 ```
 
-A formula that follows a slider is redrawn with
-`katex.render(tex, element, { displayMode: true, throwOnError: false })` in the
-update function. In a JavaScript string, double every backslash: `'\\frac{1}{2}'`.
+- In a JavaScript string, double every backslash: `'\\frac{1}{2}'`.
+- A price stays text: `$5 or $10` is not a formula.
+- SVG `<text>`, a canvas, a chart library's labels, `<code>`, `<pre>`, form
+  fields, and `<option>` stay as written: use Unicode there (x², π, ≤). Put
+  `data-no-math` on an element whose text must stay as written.
+- A label holding a formula sends it as written, so `data-send` answers keep the
+  LaTeX.
 
 ## Plotting a function
 

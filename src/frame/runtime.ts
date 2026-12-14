@@ -13,7 +13,7 @@
  * It also gives the widget its helpers — `sendPrompt`, `openLink`, `dsh.state`,
  * `dsh.math` — keeps room for what the widget changes so its layout holds
  * still (`reserve.ts`), locks a choice once it has sent the reader's answer
- * (`answers.ts`), and reports the frame's height and the widget's errors. It runs
+ * (`answers.ts`), typesets the LaTeX in the widget's text (`tex.ts`), and reports the frame's height and the widget's errors. It runs
  * in the same frame as the widget's code, so it guards nothing from that code:
  * the page checks every message it receives.
  * @module dsh-intelligent-ui/frame/runtime
@@ -22,9 +22,11 @@
 import { LIMITS } from '../widget/policy.ts'
 import { CHANNEL, type FromFrame, type Json, SCROLL_INTERVAL_MS, SCROLL_KEYS, type ScrollInput, type ShippedText, type Unmarked } from '../widget/messages.ts'
 import { scriptBlocks } from '../widget/scan.ts'
+import { TEX_SCRIPT, TEX_STYLE } from '../widget/tex.ts'
 import { createAnswers } from './answers.ts'
 import * as math from './math.ts'
 import { createReserver } from './reserve.ts'
+import { createTypesetter, writtenText } from './tex.ts'
 
 /** A message to the page, without its channel mark. */
 type Outgoing = Unmarked<FromFrame>
@@ -95,6 +97,7 @@ export function boot(win: FrameWindow): Runtime {
   const kinds = new Map<string, ShippedText['kind']>()
 
   const remap = (url: string): string => blobs.get(url.trim()) ?? url
+  const tex = createTypesetter(win, doc, { script: () => blobs.get(TEX_SCRIPT), style: () => blobs.get(TEX_STYLE) })
 
   const report = (message: string): void => {
     if (errors >= MAX_ERRORS) return
@@ -239,6 +242,7 @@ export function boot(win: FrameWindow): Runtime {
   const reserver = createReserver(win, doc, {
     quietly,
     dragging: () => held !== undefined,
+    settle: () => { tex.flush() },
   })
   const repin = (): void => {
     if (held === undefined) return
@@ -395,6 +399,7 @@ export function boot(win: FrameWindow): Runtime {
     win.dispatchEvent(new Event('load'))
     replay()
     quietly(() => { answers.restore(answered) })
+    await tex.start()
     reserver.start()
     post({ t: 'ran' })
     scheduleHeight()
@@ -692,7 +697,8 @@ function fieldLabel(form: HTMLFormElement, name: string): string {
   const explicit = field?.getAttribute('data-label') ?? field?.closest('[data-label]')?.getAttribute('data-label')
   if (explicit !== null && explicit !== undefined && explicit.trim() !== '') return explicit.trim()
   const grouped = field !== undefined && (field.type === 'radio' || field.type === 'checkbox')
-  const legend = grouped ? field.closest('fieldset')?.querySelector('legend')?.textContent : undefined
+  const shown = grouped ? field.closest('fieldset')?.querySelector('legend') : undefined
+  const legend = shown === undefined || shown === null ? undefined : writtenText(shown)
   if (legend !== undefined && legend !== null && legend.trim() !== '') return legend.trim()
   const label = !grouped ? labelText(field) : ''
   if (label !== '') return label
@@ -706,5 +712,5 @@ function labelText(field: HTMLInputElement | undefined): string {
   if (label === undefined) return ''
   const copy = label.cloneNode(true) as HTMLElement
   for (const inner of Array.from(copy.querySelectorAll('input, select, textarea, button'))) inner.remove()
-  return (copy.textContent ?? '').replace(/\s+/gu, ' ').trim()
+  return writtenText(copy).replace(/\s+/gu, ' ').trim()
 }

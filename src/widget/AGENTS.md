@@ -79,6 +79,8 @@ independent of it.
   addresses, module imports, control ids, prompt texts, and visible text.
 - `blocks.ts` — the card id a ```widget block names, and which block each card
   stands in.
+- `tex.ts` — the formulas in a text by their LaTeX delimiters, whether a source
+  may show one, and the shipped KaTeX's addresses.
 
 ## 4. Progress
 
@@ -89,6 +91,9 @@ independent of it.
   from `lang/`, and the numeric routines moved to `src/frame/math.ts`.
 - Fifteen shipped libraries, each matched from cdnjs, jsDelivr, unpkg, and,
   where it has a module build, esm.sh (`tests/libs.test.ts`).
+- Formulas, 2026-12-14: `findMath` reads `$…$`, `\(…\)`, `$$…$$`, `\[…\]`, and
+  display environments, leaving prices alone by Pandoc's rule; `mentionsTex`
+  also reads a script's doubled backslashes (`tests/tex.test.ts`).
 - The record of locked choices, 2026-12-08: `Answered`, `readAnswered`, and
   `LIMITS.maxAnsweredChars` (`tests/bridge.test.ts`).
 - Placement rules, 2026-11-27, moved out of `client/placement.ts` and widened:

@@ -26,6 +26,7 @@ import { readMeta } from '../src/client/read.ts'
 import { readTheme } from '../src/client/theme.ts'
 import type { Library } from '../src/widget/libs.ts'
 import { CHANNEL } from '../src/widget/messages.ts'
+import { TEX_SCRIPT, TEX_STYLE } from '../src/widget/tex.ts'
 import { FRAME_SANDBOX, framePolicy, LIMITS } from '../src/widget/policy.ts'
 import { clientBundle } from './helpers.ts'
 
@@ -325,6 +326,26 @@ describe('a widget stands in a sandboxed frame', () => {
     expect(Object.keys(frame.posted[0] as object).sort()).toEqual(['channel', 'dark', 'lang', 't', 'vars'])
     expect(frame.posted[1]).toEqual({ channel: CHANNEL, t: 'render', html: EXAMPLE, final: true })
     expect(JSON.stringify(frame.posted)).not.toMatch(/session-1|call-secret-id/u)
+  })
+
+  it('sends the shipped KaTeX before a widget that may show a formula, and only then', async () => {
+    const lazy = async (request: string) => (request === './client.lib-katex.js' ? { files: { 'dist/katex.min.js': 'window.katex = {}', 'dist/katex.min.css': '.katex{}' } } : undefined)
+    const client = loadClient(lazy)
+    const meta = await settle('<p>Area $x^2$</p>')
+    const view = render(<client.CardNode node={settledNode('call-1', meta)} {...kit()} />)
+    const frame = frameIn(view.container)
+    await frame.ran()
+    const types = frame.posted.map(message => message.t)
+    expect(types.indexOf('libs')).toBeLessThan(types.lastIndexOf('render'))
+    expect(frame.of('libs').flatMap(message => message.files.map((file: { url: string; kind: string }) => [file.url, file.kind]))).toEqual([[TEX_SCRIPT, 'script'], [TEX_STYLE, 'style']])
+    view.unmount()
+
+    const plain = loadClient(lazy)
+    const priced = render(<plain.CardNode node={settledNode('call-2', await settle(EXAMPLE))} {...kit()} />)
+    const other = frameIn(priced.container)
+    await other.ran()
+    expect(other.of('libs')).toEqual([])
+    expect(plain.chunks).toEqual([])
   })
 
   it('draws nothing for a failed check, an errored call, or an empty source', async () => {

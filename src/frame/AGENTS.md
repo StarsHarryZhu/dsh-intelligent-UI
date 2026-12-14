@@ -14,7 +14,7 @@ widget its helpers — `sendPrompt`, `openLink`, `dsh.state`, `dsh.math`,
 `data-prompt` on a button and `data-send` on a form. It reports the frame's
 height and the widget's errors. `reserve.ts` keeps room for what the widget
 changes, so its layout holds still; `answers.ts` locks a choice once it has
-sent the reader's answer. `base.css` makes bare HTML look like the host
+sent the reader's answer; `tex.ts` typesets the LaTeX in the widget's text. `base.css` makes bare HTML look like the host
 and gives the model a small vocabulary of variables and classes; `math.ts` is
 the numeric library behind `dsh.math`.
 
@@ -77,6 +77,21 @@ gives every room back and measures again, after any drag. Sliders themselves
 are never resized; the drag code holds them. Nothing is sent or opened during
 the walk either, so a widget that asks on `change` does not ask by itself.
 
+**LaTeX in the text is typeset.** Once the widget has run, after its kept
+values and answers are back and before the reserver measures, `tex.ts` reads
+every text node of the body with `findMath` and replaces each formula with a
+`span.dsh-tex` that KaTeX draws into and that keeps the formula as written in
+`data-tex`; a MutationObserver does the same for every text the widget writes
+later, before it is painted, and the reserver's walk calls `flush` at each step
+so it measures formulas as drawn. A formula KaTeX cannot read stays as written.
+Script, style, code, `pre`, form fields and options, SVG and MathML, editable
+text, KaTeX's own output, and anything inside `[data-no-math]` are left alone.
+The engine is the widget's own `katex` if it loaded one, else the shipped copy
+the page sent (`TEX_SCRIPT`), loaded only once a formula is found; its
+stylesheet is added with the first formula. A form's labels and legends are
+read with `writtenText`, so an answer sends the formula as written. Nothing is
+typeset while the widget streams in.
+
 **A choice locks once it sends.** `answers.ts` locks what an answer came from,
 and only when the answer holds a choice. A click that sends a `data-prompt`
 option whose nearest container holding two or more options is its group's own
@@ -135,6 +150,8 @@ could be computed rather than show a wrong one.
   values, the sizes reserved, and the hold against shrinking.
 - `answers.ts` — choices the reader sent: which controls an answer came from,
   locking them, and putting a kept record back.
+- `tex.ts` — formulas typeset in the widget's text, loading the shipped KaTeX
+  when one is found, and text read back as written.
 - `base.css` — the frame's base stylesheet: theme variables, styled elements,
   classes, colour ramps, and series colours.
 - `math.ts` — special functions and the calculus routines behind `dsh.math`:
@@ -161,8 +178,17 @@ could be computed rather than show a wrong one.
   locked from their record; the skill's thirteen widgets ran with no error and
   nothing locked.
 
+- Formulas, 2026-12-14: the reader asked that LaTeX anywhere in a widget be
+  typeset, because models wrote it without loading KaTeX. Tested in jsdom with
+  the shipped KaTeX (every delimiter, text a script writes later, prices, left
+  alone elements, a form label sent as written); in headless Chrome the shipped
+  copy loaded from its `blob:` address with its fonts, typeset inline, display,
+  and a slider's formula, and left prices, SVG text, and code as written.
+
 **Not done.**
 
+- SVG `<text>` and canvases are not typeset; the skill tells the model to use
+  Unicode there.
 - An option the widget's own script sends from, without `data-prompt` and with
   no box, radio, or list beside it, does not lock.
 - `dsh.math` has no series or symbolic routines; a widget that needs symbols
