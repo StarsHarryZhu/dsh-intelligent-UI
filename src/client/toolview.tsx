@@ -15,8 +15,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react'
 import type { DisclosureLike, ToolBlockLike, ToolViewProps } from './host.ts'
 import { translator } from './locales.ts'
-import { readCardId, readMeta } from './read.ts'
-import { Contained, LegacyCard, revisionOf, Widget, type WidgetEnv } from './widget.tsx'
+import { callView, memoryKey, readMeta } from './read.ts'
+import { Contained, LegacyCard, revisionOf, stageOf, Widget, type WidgetEnv } from './widget.tsx'
 
 /** A result newer than this opens its row on arrival. */
 const FRESH_MS = 30_000
@@ -44,19 +44,18 @@ function ToolViewBody(props: ToolViewProps & { env: WidgetEnv }): ReactNode {
   const phase = props.phase ?? 'result'
   const block: ToolBlockLike = props.block ?? {}
   const live = phase !== 'result'
-  const streamed = live ? readArgument(block, 'source') : undefined
   const metaValue = live ? undefined : block.meta
   const meta = useMemo(() => (metaValue === undefined ? undefined : readMeta(metaValue)), [metaValue])
   const disclosure = (props.useDisclosure ?? useLocalDisclosure)()
   const [, forceRender] = useState(0)
   const callId = props.callId ?? block.callId
-  const memoryKey = `${props.sessionId ?? ''}:${callId ?? ''}`
-  const subscribe = useCallback((listener: () => void) => store.subscribe(memoryKey, listener), [store, memoryKey])
+  const key = memoryKey(props.sessionId, callId)
+  const subscribe = useCallback((listener: () => void) => store.subscribe(key, listener), [store, key])
   // A later card that revises this one renames the row's status.
-  const replaced = useSyncExternalStore(subscribe, () => store.get(memoryKey)?.revisedBy !== undefined)
-  const subscribeReply = useCallback((listener: () => void) => presence.subscribe(memoryKey, listener), [presence, memoryKey])
+  const replaced = useSyncExternalStore(subscribe, () => store.get(key)?.revisedBy !== undefined)
+  const subscribeReply = useCallback((listener: () => void) => presence.subscribe(key, listener), [presence, key])
   // While the widget stands in the reply, the row does not draw it a second time.
-  const inReply = useSyncExternalStore(subscribeReply, () => presence.has(memoryKey))
+  const inReply = useSyncExternalStore(subscribeReply, () => presence.has(key))
   const resultTime = !live && typeof block.time === 'number' ? block.time : undefined
   useEffect(() => {
     if (!inReply && resultTime !== undefined && Date.now() - resultTime < FRESH_MS) disclosure.setExpanded(true)
@@ -65,9 +64,8 @@ function ToolViewBody(props: ToolViewProps & { env: WidgetEnv }): ReactNode {
   }, [resultTime, inReply])
 
   const title = (meta?.title ?? readArgument(block, 'title') ?? '').trim()
-  const source = live ? streamed : meta?.kind === 'widget' ? meta.source : undefined
-  const legacy = !live && meta?.kind === 'legacy' ? meta.text : undefined
-  const drawable = legacy !== undefined || (source !== undefined && source.trim() !== '')
+  const streamed = live ? { source: readArgument(block, 'source'), revises: readArgument(block, 'revises') } : undefined
+  const { source, legacy, drawable, revises } = callView(streamed, meta)
   const errorText = !live && block.isError === true ? contentText(block) : undefined
   const problems = meta?.kind === 'failed'
     ? meta.problems.map(entry => `${entry.line === undefined ? '' : `line ${entry.line}: `}${entry.message}. ${entry.repair}`).join('\n')
@@ -107,7 +105,6 @@ function ToolViewBody(props: ToolViewProps & { env: WidgetEnv }): ReactNode {
     event.preventDefault()
     toggle()
   }
-  const revises = live ? readCardId(readArgument(block, 'revises')) : meta?.kind === 'widget' ? meta.revises : undefined
   return (
     <div className="dsh-iui-tool" data-dsh-intelligent-ui="tool" data-state={state}>
       <div
@@ -140,8 +137,8 @@ function ToolViewBody(props: ToolViewProps & { env: WidgetEnv }): ReactNode {
             <Widget
               env={env}
               source={source ?? ''}
-              stage={live ? (phase === 'preparing' ? 'streaming' : 'complete') : 'ready'}
-              memoryKey={memoryKey}
+              stage={stageOf(phase)}
+              memoryKey={key}
               cardId={callId}
               kit={props}
               revision={revisionOf(props.sessionId, revises, live ? undefined : callId)}

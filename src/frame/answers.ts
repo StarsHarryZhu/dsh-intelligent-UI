@@ -1,7 +1,9 @@
 /**
- * Choices the reader has sent stay as they were sent.
+ * What the reader sends from a widget, and the choices that then stay as they
+ * were sent.
  *
- * A widget asks the reader to choose in three ways: a group of `data-prompt`
+ * A `<form data-send>` sends its fields as one message, each as `Label: value`
+ * ({@link formMessage}). A widget asks the reader to choose in three ways: a group of `data-prompt`
  * options, a `<form data-send>`, or its own button whose script reads boxes,
  * radios, or lists and calls `sendPrompt`. Once one of these sends the reader's
  * answer, the controls it came from lock in that state: the chosen option is
@@ -14,18 +16,24 @@
  */
 
 import { type Answered, type AnsweredState, MAX_ANSWERED_ENTRIES, readAnswered } from '../widget/messages.ts'
+import { LIMITS } from '../widget/policy.ts'
+import { fire } from './reserve.ts'
+import { writtenText } from './tex.ts'
 
 /** The mark on every element an answer locked; the stylesheet and the runtime read it. */
 export const ANSWERED_MARK = 'data-dsh-answered'
 
 /** The mark on the option, or the label of the box or radio, the reader chose. */
-export const CHOSEN_MARK = 'data-dsh-chosen'
+const CHOSEN_MARK = 'data-dsh-chosen'
 
 /** Elements that answer. */
 const FIELDS = 'input, select, textarea, button'
 
 /** A field element. */
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement
+
+/** Input types that carry no answer, or one that must not be sent. */
+const UNSENT_TYPES = new Set(['submit', 'button', 'reset', 'image', 'file', 'password'])
 
 /** What the runtime calls when a widget sends. */
 export interface Answers {
@@ -102,10 +110,7 @@ export function createAnswers(doc: Document, later: (run: () => void) => void, r
     for (const [place, state] of earlier.fields) {
       const field = every[place]
       if (field === undefined) continue
-      if (applyState(field, state)) {
-        field.dispatchEvent(new Event('input', { bubbles: true }))
-        field.dispatchEvent(new Event('change', { bubbles: true }))
-      }
+      if (applyState(field, state)) fire(field)
       field.setAttribute(ANSWERED_MARK, '')
       unit.push(field)
       record.fields.push([place, state])
@@ -140,7 +145,7 @@ function groupRoot(option: Element): Element | null {
  * least two options is its own. A lone one, such as a follow-up button beside
  * a question's options, is no choice and has no group.
  */
-export function optionGroup(sender: Element): Element[] {
+function optionGroup(sender: Element): Element[] {
   const root = groupRoot(sender)
   if (root === null) return []
   const members = promptsIn(root).filter(member => groupRoot(member) === root)
@@ -158,7 +163,7 @@ function isChoice(element: Element): boolean {
  * options aside. Empty when no choice is among them, as for a form of text
  * fields only.
  */
-export function fieldUnit(from: Element): Field[] {
+function fieldUnit(from: Element): Field[] {
   const form = from instanceof HTMLFormElement ? from : from.closest('form')
   const fieldsIn = (node: ParentNode): Field[] => Array.from(node.querySelectorAll<Field>(FIELDS)).filter(field => !field.hasAttribute('data-prompt'))
   if (form !== null) {
@@ -201,7 +206,7 @@ function stateOf(field: Field): AnsweredState {
   if (field instanceof HTMLSelectElement) return Array.from(field.options).flatMap((option, index) => (option.selected ? [index] : []))
   if (field instanceof HTMLInputElement) {
     if (field.type === 'checkbox' || field.type === 'radio') return field.checked
-    if (['submit', 'button', 'reset', 'image', 'file', 'password'].includes(field.type)) return null
+    if (UNSENT_TYPES.has(field.type)) return null
   }
   return field.value.slice(0, 2000)
 }
@@ -229,4 +234,67 @@ function applyState(field: Field, state: AnsweredState): boolean {
   if (field instanceof HTMLInputElement && ['file', 'password'].includes(field.type)) return false
   field.value = state
   return true
+}
+
+/**
+ * The message a `<form data-send>` sends: its `data-send` text, then each
+ * answered field as `Label: value`, joined with a middle dot. Fields are read
+ * in document order, one entry per name; a password is never sent.
+ */
+export function formMessage(form: HTMLFormElement): string {
+  const lead = (form.getAttribute('data-send') ?? '').trim()
+  const values = new Map<string, string[]>()
+  for (const element of Array.from(form.elements)) {
+    const field = element as HTMLInputElement
+    if (typeof field.name !== 'string' || field.name === '' || field.matches(':disabled')) continue
+    const answer = fieldValues(field)
+    if (answer.length > 0) values.set(field.name, [...(values.get(field.name) ?? []), ...answer])
+  }
+  const parts = Array.from(values, ([name, answer]) => `${fieldLabel(form, name)}: ${answer.join(', ')}`)
+  return [lead, parts.join(' · ')].filter(part => part !== '').join(' — ').slice(0, LIMITS.maxPromptChars)
+}
+
+/** What one field answers: nothing, one value, or each chosen option. */
+function fieldValues(field: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement): string[] {
+  if (field instanceof HTMLInputElement) {
+    if (UNSENT_TYPES.has(field.type)) return []
+    if (field.type === 'checkbox' || field.type === 'radio') {
+      if (!field.checked) return []
+      // A choice reads as its written value, or as its label when it has none.
+      const written = field.hasAttribute('value') ? field.value.trim() : ''
+      return [written !== '' ? written : labelText(field) || 'yes']
+    }
+  } else if (field instanceof HTMLSelectElement) {
+    return Array.from(field.selectedOptions)
+      .map(option => (option.hasAttribute('value') ? option.value : option.text).trim())
+      .filter(value => value !== '')
+  } else if (!(field instanceof HTMLTextAreaElement)) {
+    return []
+  }
+  const value = field.value.trim()
+  return value === '' ? [] : [value]
+}
+
+/** The label of one named field: `data-label`, its group's legend, its own label, or its name. */
+function fieldLabel(form: HTMLFormElement, name: string): string {
+  const field = Array.from(form.elements).find(element => (element as HTMLInputElement).name === name) as HTMLInputElement | undefined
+  const explicit = (field?.getAttribute('data-label') ?? field?.closest('[data-label]')?.getAttribute('data-label'))?.trim()
+  if (explicit !== undefined && explicit !== '') return explicit
+  const grouped = field !== undefined && (field.type === 'radio' || field.type === 'checkbox')
+  const legend = grouped ? field.closest('fieldset')?.querySelector('legend') : undefined
+  const shown = legend === undefined || legend === null ? '' : writtenText(legend).trim()
+  if (shown !== '') return shown
+  const label = grouped ? '' : labelText(field)
+  if (label !== '') return label
+  const spaced = name.replace(/[_-]+/gu, ' ').trim()
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1)
+}
+
+/** The text of a field's label, without the text of the controls inside it. */
+function labelText(field: HTMLInputElement | undefined): string {
+  const label = field?.labels?.[0]
+  if (label === undefined) return ''
+  const copy = label.cloneNode(true) as HTMLElement
+  for (const inner of Array.from(copy.querySelectorAll('input, select, textarea, button'))) inner.remove()
+  return writtenText(copy).replace(/\s+/gu, ' ').trim()
 }

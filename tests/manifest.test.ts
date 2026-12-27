@@ -4,9 +4,7 @@
  *
  * The web UI loads that one bundle through `dsh.client` with `platform: "web"`
  * and installs the package from a git checkout without building it. The engine
- * range admits the 0.3.0 line only, its prereleases included, on every host: the
- * 0.2 hosts run React 18 and an older client composition, and 0.3.1 is not yet
- * known. These specs pin what that requires.
+ * range starts at 0.4.0-rc.1 and stops before the first 0.4.1 prerelease.
  */
 
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
@@ -153,20 +151,21 @@ describe('the versions it claims', () => {
   const engine = manifest.engines.dsh as string
   const peer = manifest.peerDependencies['@deepseek-ai/dsh-tools'] as string
 
-  it('passes the harness compatibility check on 0.3.0 and its prereleases only', () => {
-    expect(engine).toBe('>=0.3.0-0 <0.3.1-0')
-    for (const version of ['0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0']) expect(satisfies(version, engine, true), version).toBe(true)
-    for (const version of ['0.2.2-rc.5', '0.2.3-alpha.4', '0.2.9', '0.3.1-alpha.1', '0.3.1', '0.4.0']) expect(satisfies(version, engine, true), version).toBe(false)
+  it('keeps the harness, peer and development ranges in sync', () => {
+    expect(engine).toBe('>=0.4.0-rc.1 <0.4.1-0')
+    expect(peer).toBe(engine)
+    expect(manifest.devDependencies['@deepseek-ai/dsh-tools']).toBe(engine)
   })
 
-  it('refuses the 0.2 hosts, which run React 18', () => {
-    // The host blocks installation and activation outside the range.
-    for (const version of ['0.2.1-rc.1', '0.2.2-rc.3']) expect(satisfies(version, engine, true), version).toBe(false)
-  })
-
-  it('declares a peer range that admits the harness prereleases under default semver', () => {
-    for (const version of ['0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0']) expect(satisfies(version, peer, false), version).toBe(true)
-    for (const version of ['0.2.3-alpha.4', '0.2.9', '0.3.1-alpha.1', '0.3.1']) expect(satisfies(version, peer, false), version).toBe(false)
-    expect(manifest.devDependencies['@deepseek-ai/dsh-tools']).toBe(peer)
+  it.each([
+    ['harness', engine, true],
+    ['dsh-tools peer', peer, false],
+  ] as const)('accepts only 0.4.0 from RC1 under the %s rules', (_name, range, includePrerelease) => {
+    for (const version of ['0.4.0-rc.1', '0.4.0-rc.2', '0.4.0']) {
+      expect(satisfies(version, range, includePrerelease), version).toBe(true)
+    }
+    for (const version of ['0.2.2-rc.3', '0.2.9', '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0', '0.3.1-alpha.1', '0.3.1', '0.4.0-alpha.1', '0.4.0-rc.0', '0.4.1-0', '0.4.1-rc.1', '0.4.1', '0.5.0']) {
+      expect(satisfies(version, range, includePrerelease), version).toBe(false)
+    }
   })
 })

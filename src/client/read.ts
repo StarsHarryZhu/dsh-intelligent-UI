@@ -50,6 +50,45 @@ export function readMeta(meta: unknown): CardMeta | undefined {
   return undefined
 }
 
+/** What a call shows, at any stage. */
+export interface CallView {
+  /** The widget's source: the arguments so far while the call is live, the checked source once it has settled. */
+  source?: string | undefined
+  /** The text a card from the DIL era carried. */
+  legacy?: string | undefined
+  /** Whether there is a widget or a text to draw. */
+  drawable: boolean
+  /** The card this one replaces. */
+  revises?: string | undefined
+}
+
+/**
+ * Read what a call shows.
+ * @param streamed - a live call's string arguments so far; undefined once the call has settled.
+ * @param meta - a settled call's metadata, as {@link readMeta} read it.
+ * @returns the source or text to draw, and the card it replaces.
+ */
+export function callView(streamed: { source?: string | undefined; revises?: string | undefined } | undefined, meta: CardMeta | undefined): CallView {
+  const source = streamed !== undefined ? streamed.source : meta?.kind === 'widget' ? meta.source : undefined
+  const legacy = streamed === undefined && meta?.kind === 'legacy' ? meta.text : undefined
+  return {
+    source,
+    legacy,
+    drawable: legacy !== undefined || (source !== undefined && source.trim() !== ''),
+    revises: streamed !== undefined ? readCardId(streamed.revises) : meta?.kind === 'widget' ? meta.revises : undefined,
+  }
+}
+
+/**
+ * The key a card's memory is kept under: its session and its call.
+ * @param sessionId - the hosting session.
+ * @param callId - the card's call id.
+ * @returns the key.
+ */
+export function memoryKey(sessionId: string | undefined, callId: string | undefined): string {
+  return `${sessionId ?? ''}:${callId ?? ''}`
+}
+
 /** Whether persisted meta is this plugin's: a widget, an old card, or a failed check. */
 export function isOwnMeta(meta: unknown): boolean {
   return readMeta(meta) !== undefined
@@ -70,6 +109,25 @@ export function readCardId(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined
   const id = value.trim()
   return CARD_ID_PATTERN.test(id) ? id : undefined
+}
+
+/**
+ * A call id as the host writes it.
+ * @param value - the candidate.
+ * @returns the id as text, or undefined when there is none.
+ */
+export function idOf(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' ? value : typeof value === 'number' ? String(value) : undefined
+}
+
+/**
+ * The call id a recorded `tool/result` answers.
+ * @param data - the event's data.
+ * @returns the id, or undefined when the result names none.
+ */
+export function resultCallId(data: unknown): string | undefined {
+  const message = asRecord(asRecord(data).message)
+  return idOf(asRecord(message.source).callId) ?? idOf(message.toolCallId)
 }
 
 /** A plain record view of an unknown value; empty when it is not one. */

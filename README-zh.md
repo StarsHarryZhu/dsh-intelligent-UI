@@ -6,10 +6,10 @@
 
 | | |
 |---|---|
-| 版本要求 | DeepSeek Harness **0.3.0**，含其预发布版（低于 0.3.1） |
+| 版本要求 | DeepSeek Harness **0.4.0-rc.1 至 0.4.0 正式版** |
 | 平台 | 网页版、macOS 桌面版、Windows 桌面版——同一份构建，两个桌面版加载的就是同一个网页客户端 |
-| 已验证 | 新引擎：单元测试、构建产物在无头 Chrome 里的检查，以及 macOS 桌面版上的两次实测——模型写的界面画出来了，自带的 Chart.js 离线加载，按钮把下一条消息发了出去；后来，三张卡片按正文里的块放进了回答，四次重画替换了旧卡片。网页版和 Windows 的实测还没做（见 `docs/VERIFY.md`） |
-| 安装 | 设置 → 插件 → 添加插件 → `https://github.com/StarsHarryZhu/dsh-intelligent-UI`（需要 `PATH` 里有 `git`），然后重启 harness 并刷新页面 |
+| 已验证 | 在 0.4.0-rc.1 网页版使用模拟模型和无头 Chrome 验证了流式预览、正文定位、本地图片显示与预览、公式排版、滑块、按钮追问、草稿保留和刷新恢复。RC1 两个桌面端尚未实测，详见 [验证记录](docs/VERIFY.md#recorded-runs) |
+| 安装 | 左侧栏 → 插件 → 添加插件 → 输入 `https://github.com/StarsHarryZhu/dsh-intelligent-UI`（需在 `PATH` 中安装 `git`）。安装后重启 Harness 并刷新页面 |
 
 ## 能画什么
 
@@ -53,6 +53,22 @@ Mermaid 排版的流程图，用的是对话的配色。
 - 带 `data-prompt` 的按钮、带 `data-send` 的表单，或脚本里的 `sendPrompt()`，都会直接把你的下一条消息发进对话，而且只在你点击之后；输入框里正在写的内容不受影响。
 - 卸载后，所有会话照常打开，之前的调用显示为普通工具行。
 
+## 在卡片里引用本地图片
+
+可以直接告诉模型「在卡片里显示 `assets/loan.png`，点击图片打开大图」。模型在 `ui_render` 的 HTML 里这样写就能实现。
+
+```html
+<a href="./assets/loan.png">
+  <img src="./assets/loan.png" alt="贷款估算示例" width="480" height="270">
+</a>
+```
+
+只想显示图片时，保留 `<img>` 即可。只想显示链接时，用 `<a href="./assets/loan.png">查看原图</a>`。
+
+相对路径从会话项目目录解析，也可用 Harness 所在机器上的绝对路径。每张卡片最多引用 16 个 PNG、JPEG、WebP、GIF、BMP 或 AVIF 文件。请直接在 HTML 中写路径，避开 `..` 和网络共享路径。
+
+会话保存卡片源码中的路径。图片由宿主读取，卡片脚本无法读取像素。文件被移动、删除或无法访问时，原位置会显示提示。
+
 ## 库
 
 插件自带 15 个库。界面照常写它们的 CDN 地址，插件会换成自带的副本，所以离线也能用，也不会向 CDN 发请求。每个库只在有界面用到时才下载。
@@ -94,7 +110,7 @@ Mermaid 排版的流程图，用的是对话的配色。
 ## 开发
 
 ```sh
-node scripts/link-dev.mjs   # 从同级 harness checkout 链接工具链
+node scripts/link-dev.mjs   # 从同级受支持版本的 Harness 源码目录链接工具链
 node scripts/vendor.mjs     # 下载并校验固定版本的库
 node build.js               # 类型检查、构建并自检 bundle
 node node_modules/vitest/vitest.mjs run

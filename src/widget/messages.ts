@@ -44,14 +44,30 @@ export type ToFrame =
     controls?: Record<string, Json>
     /** What the reader has already answered, to show as chosen and locked. */
     answered?: Answered
+    /** The line of the source each script's text starts on, in document order, so an error names the widget's own line. */
+    lines?: number[]
+    /** Literal local image references already in html, never resolved paths. */
+    images?: string[]
   }
   | { channel: typeof CHANNEL; t: 'libs'; files: ShippedText[] }
+
+/** A place in the frame for the page to display one image. */
+export interface ImageBox {
+  index: number
+  x: number
+  y: number
+  width: number
+  height: number
+  cover: boolean
+}
 
 /** What the frame sends the page. */
 export type FromFrame =
   | { channel: typeof CHANNEL; t: 'height'; h: number }
   | { channel: typeof CHANNEL; t: 'send'; text: string }
   | { channel: typeof CHANNEL; t: 'open'; url: string }
+  | { channel: typeof CHANNEL; t: 'images'; boxes: ImageBox[] }
+  | { channel: typeof CHANNEL; t: 'preview'; index: number }
   | { channel: typeof CHANNEL; t: 'state'; value: Json }
   | { channel: typeof CHANNEL; t: 'controls'; value: Record<string, Json> }
   | { channel: typeof CHANNEL; t: 'answered'; value: Answered }
@@ -121,6 +137,24 @@ export const SCROLL_KEYS: ReadonlySet<string> = new Set(['ArrowUp', 'ArrowDown',
 
 /** Least time between two scroll inputs a frame reports, in milliseconds. */
 export const SCROLL_INTERVAL_MS = 50
+
+/**
+ * The `:root` declarations of a theme's variables, as the frame's document and
+ * its runtime both write them: a name that is not a custom property, or a value
+ * that could end the rule, is left out.
+ * @param vars - the variables by name, as the page read them.
+ * @returns the declarations, joined with semicolons.
+ */
+export function themeDeclarations(vars: unknown): string {
+  const entries = typeof vars === 'object' && vars !== null ? Object.entries(vars as Record<string, unknown>) : []
+  return entries
+    .filter((entry): entry is [string, string] => /^--[\w-]+$/u.test(entry[0]) && typeof entry[1] === 'string' && !/[;{}<>]/u.test(entry[1]))
+    .map(([name, value]) => `${name}:${value}`)
+    .join(';')
+}
+
+/** A language tag a frame's document may carry. */
+export const LANGUAGE_TAG = /^[A-Za-z]{2,3}(?:-\w{2,8})*$/u
 
 /** A message of either direction without its channel mark, as a sender writes it. */
 export type Unmarked<M> = M extends unknown ? Omit<M, 'channel'> : never

@@ -142,6 +142,10 @@ a:hover { text-decoration: underline; }
 small, .muted { color: var(--text-secondary); }
 hr { border: 0; border-top: 1px solid var(--border); margin: 12px 0; }
 img, video, canvas { max-width: 100%; }
+/* The page paints a local image at this box. Authors can size it like any other image. */
+:where(img[data-dsh-local]:not([hidden])) { display: block; opacity: 0; }
+:where(img[data-dsh-local]:not([width])) { width: 100%; }
+:where(img[data-dsh-local]:not([height])) { aspect-ratio: 16 / 9; }
 svg:not([width]) { width: 100%; height: auto; }
 svg { overflow: visible; }
 svg text { fill: var(--text-primary); font-family: var(--font-sans); font-size: 14px; }

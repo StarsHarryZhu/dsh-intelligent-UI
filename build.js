@@ -140,16 +140,7 @@ const definitions = {
 ${definitions}
 };
 const cache = Object.create(null);
-const resolve = (from, request) => {
-  const parts = from.split("/");
-  parts.pop();
-  for (const part of request.split("/")) {
-    if (part === "." || part === "") continue;
-    if (part === "..") parts.pop();
-    else parts.push(part);
-  }
-  return parts.join("/");
-};
+const resolve = ${resolveRequest};
 const load = (id) => {
   const cached = cache[id];
   if (cached !== undefined) return cached.exports;
@@ -192,7 +183,7 @@ function collectModules(frameRuntime) {
   return found
 }
 
-/** Resolve a relative request against a module id. */
+/** Resolve a relative request against a module id; both bundles' loaders carry this very function. */
 function resolveRequest(from, request) {
   const parts = from.split('/')
   parts.pop()
@@ -222,16 +213,7 @@ ${definitions}
     const externals = new Set(${JSON.stringify(EXTERNALS)});
     const chunk = ${CHUNK_REQUEST.toString()};
     const cache = Object.create(null);
-    const resolve = (from, request) => {
-      const parts = from.split("/");
-      parts.pop();
-      for (const part of request.split("/")) {
-        if (part === "." || part === "") continue;
-        if (part === "..") parts.pop();
-        else parts.push(part);
-      }
-      return parts.join("/");
-    };
+    const resolve = ${indent(String(resolveRequest), 4).trimStart()};
     const load = (id) => {
       const cached = cache[id];
       if (cached !== undefined) return cached.exports;

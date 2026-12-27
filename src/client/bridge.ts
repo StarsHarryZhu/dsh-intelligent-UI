@@ -9,7 +9,7 @@
  * @module dsh-intelligent-ui/client/bridge
  */
 
-import { type Answered, CHANNEL, type Json, readAnswered, SCROLL_KEYS, type ScrollInput } from '../widget/messages.ts'
+import { type Answered, CHANNEL, type ImageBox, type Json, readAnswered, SCROLL_KEYS, type ScrollInput } from '../widget/messages.ts'
 import { LIMITS } from '../widget/policy.ts'
 
 /** One checked request from a frame. */
@@ -17,6 +17,8 @@ export type FrameAction =
   | { kind: 'height'; height: number }
   | { kind: 'send'; text: string }
   | { kind: 'open'; url: string }
+  | { kind: 'images'; boxes: ImageBox[] }
+  | { kind: 'preview'; index: number }
   | { kind: 'state'; value: Json }
   | { kind: 'controls'; value: Record<string, Json> }
   | { kind: 'answered'; value: Answered }
@@ -57,6 +59,18 @@ export function readFrameMessage(data: unknown): FrameAction | undefined {
       }
       return url.protocol === 'https:' || url.protocol === 'http:' ? { kind: 'open', url: url.href } : undefined
     }
+    case 'preview':
+      return imageIndex(message.index) ? { kind: 'preview', index: message.index } : undefined
+    case 'images': {
+      if (!Array.isArray(message.boxes) || message.boxes.length > LIMITS.maxLocalImages) return undefined
+      const boxes: ImageBox[] = []
+      for (const box of message.boxes) {
+        if (!isImageBox(box)) return undefined
+        const { index, x, y, width, height, cover } = box
+        boxes.push({ index, x, y, width, height, cover })
+      }
+      return { kind: 'images', boxes }
+    }
     case 'state': {
       const value = jsonWithin(message.value, LIMITS.maxStateChars)
       return value === undefined ? undefined : { kind: 'state', value }
@@ -85,6 +99,19 @@ export function readFrameMessage(data: unknown): FrameAction | undefined {
     default:
       return undefined
   }
+}
+
+function imageIndex(index: unknown): index is number {
+  return typeof index === 'number' && Number.isInteger(index) && index >= 0 && index < LIMITS.maxLocalImages
+}
+
+/** No URL, filename or arbitrary CSS from the frame enters an image element. */
+function isImageBox(box: unknown): box is ImageBox {
+  if (box === null || typeof box !== 'object') return false
+  const { index, x, y, width, height, cover } = box as ImageBox
+  return imageIndex(index) && typeof cover === 'boolean'
+    && [x, y, width, height].every(n => Number.isFinite(n) && Math.abs(n) <= LIMITS.maxImageExtent)
+    && width > 0 && height > 0
 }
 
 /** A kept control value: text, a truth value, or a list of texts. */

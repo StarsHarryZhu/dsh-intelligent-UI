@@ -1,4 +1,4 @@
-/** Bundled client modules (29):
+/** Bundled client modules (30):
  *   client/bridge.js
  *   client/card-node.js
  *   client/chunks.js
@@ -6,6 +6,7 @@
  *   client/document.js
  *   client/edits.js
  *   client/host.js
+ *   client/images.js
  *   client/index.js
  *   client/libraries.js
  *   client/locales.js

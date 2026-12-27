@@ -17,10 +17,7 @@
  */
 import { type ToolDefinition } from '@deepseek-ai/dsh-tools';
 import { UI_TOOL_NAME } from '../widget/identity.ts';
-/** A value the session log can hold. */
-type Json = string | number | boolean | null | Json[] | {
-    [key: string]: Json;
-};
+import type { Json } from '../widget/messages.ts';
 /** One problem as the result carries it. */
 export interface ReportedProblem {
     line?: number;

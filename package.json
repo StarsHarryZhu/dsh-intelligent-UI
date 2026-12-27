@@ -1,6 +1,6 @@
 {
   "name": "dsh-intelligent-ui",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "description": "Interactive widgets for DeepSeek Harness chats, as Claude and ChatGPT draw them: the model writes HTML, SVG, CSS, and JavaScript that runs in a sandboxed frame in the reply, styled like the host, with fifteen common libraries shipped for offline use and every control responding in the browser without another model call.",
   "keywords": [
     "dsh-plugin",
@@ -62,8 +62,8 @@
   },
   "dependencies": {},
   "devDependencies": {
-    "@deepseek-ai/cordis": "^4.0.2",
-    "@deepseek-ai/dsh-tools": ">=0.3.0-0 <0.3.1-0",
+    "@deepseek-ai/cordis": "^4.3.0",
+    "@deepseek-ai/dsh-tools": ">=0.4.0-rc.1 <0.4.1-0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^22.20.1",
@@ -76,8 +76,8 @@
     "vitest": "^4.1.11"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.0.2",
-    "@deepseek-ai/dsh-tools": ">=0.3.0-0 <0.3.1-0"
+    "@deepseek-ai/cordis": "^4.3.0",
+    "@deepseek-ai/dsh-tools": ">=0.4.0-rc.1 <0.4.1-0"
   },
   "dsh": {
     "manifestVersion": 1,
@@ -97,7 +97,7 @@
   },
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.3.0-0 <0.3.1-0"
+    "dsh": ">=0.4.0-rc.1 <0.4.1-0"
   },
   "packageManager": "pnpm@11.7.0",
   "license": "MIT"

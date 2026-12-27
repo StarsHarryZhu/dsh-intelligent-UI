@@ -19,8 +19,14 @@
  * reader has touched the widget, an element whose content changes is held at
  * the largest size it has shown before the browser paints. Changes before that
  * touch are the widget's own first render, such as a diagram drawn late, and
- * are left alone. When the frame's width
- * changes, the room is given back and measured again.
+ * are left alone. When the frame's width changes, the room is given back and
+ * measured again.
+ *
+ * A slider the reader drags holds still on its own: a change beside it would
+ * otherwise move or resize it, the browser would read the pointer against the
+ * new place, and the thumb would run from the pointer. So from the press until
+ * the pointer lets go, it keeps the size it had and is moved back along its
+ * axis to where it began; a new measure waits until it is let go.
  * @module dsh-intelligent-ui/frame/reserve
  */
 
@@ -37,8 +43,6 @@ interface Seen {
 export interface ReserveHooks {
   /** Run with the widget's kept values silenced, and put back as they were. */
   quietly(run: () => void): void
-  /** Whether the reader is dragging a slider now; a new measure waits until the drag ends. */
-  dragging(): boolean
   /** Finish what the widget's own change set going, such as its formulas, before it is measured. */
   settle(): void
 }
@@ -47,6 +51,50 @@ export interface ReserveHooks {
 export interface Reserver {
   /** Measure the widget through its controls' values, reserve, and keep watching. Called once the widget has run. */
   start(): void
+}
+
+/** Inline styles set with `!important`, each element's own value kept to put back. */
+interface Pins {
+  pin(element: ElementCSSInlineStyle, name: string, value: string): void
+  release(): void
+}
+
+/** Start an empty set of pinned styles. */
+function createPins(): Pins {
+  const saved = new Map<ElementCSSInlineStyle, Map<string, [string, string]>>()
+  return {
+    pin(element, name, value) {
+      let kept = saved.get(element)
+      if (kept === undefined) {
+        kept = new Map()
+        saved.set(element, kept)
+      }
+      if (!kept.has(name)) kept.set(name, [element.style.getPropertyValue(name), element.style.getPropertyPriority(name)])
+      element.style.setProperty(name, value, 'important')
+    },
+    release() {
+      for (const [element, kept] of saved) {
+        for (const [name, [value, priority]] of kept) {
+          if (value === '') element.style.removeProperty(name)
+          else element.style.setProperty(name, value, priority)
+        }
+      }
+      saved.clear()
+    },
+  }
+}
+
+/** A slider the reader is dragging, held at the size and place it had when the drag began. */
+interface Held {
+  element: HTMLInputElement
+  /** The axis the slider runs along: its longer side. */
+  axis: 'x' | 'y'
+  /** Where the slider began along its axis, in the frame's viewport. */
+  start: number
+  /** How far it is moved back along its axis now. */
+  shift: number
+  pins: Pins
+  frame: number
 }
 
 /** Displays whose width their content sets. */
@@ -87,7 +135,8 @@ interface Walk {
  */
 export function createReserver(win: Window & typeof globalThis, doc: Document, hooks: ReserveHooks): Reserver {
   let seen = new WeakMap<Element, Seen>()
-  const saved = new Map<HTMLElement | SVGSVGElement, Map<string, [string, string]>>()
+  const room = createPins()
+  let held: Held | undefined
   let observer: MutationObserver | undefined
   let width = -1
   let queued = false
@@ -127,16 +176,6 @@ export function createReserver(win: Window & typeof globalThis, doc: Document, h
         minHeight: Math.min(before.minHeight, rect.height),
         wrapped: before.wrapped || wrapped,
       })
-  }
-
-  const set = (element: HTMLElement | SVGSVGElement, name: string, value: string): void => {
-    let kept = saved.get(element)
-    if (kept === undefined) {
-      kept = new Map()
-      saved.set(element, kept)
-    }
-    if (!kept.has(name)) kept.set(name, [element.style.getPropertyValue(name), element.style.getPropertyPriority(name)])
-    element.style.setProperty(name, value, 'important')
   }
 
   /** Whether an element's width follows its content rather than its container. */
@@ -182,29 +221,23 @@ export function createReserver(win: Window & typeof globalThis, doc: Document, h
     let inline = style.display === 'inline'
     if (varies(most.minWidth, most.maxWidth, rect.width) && sizedByContent(element, style)) {
       if (inline && !most.wrapped) {
-        set(element, 'display', 'inline-block')
+        room.pin(element, 'display', 'inline-block')
         inline = false
       }
       if (!inline) {
         const own = Number.parseFloat(style.minWidth) || 0
-        set(element, 'min-width', `${Math.max(own, Math.ceil(most.maxWidth - outside(style, 'x')))}px`)
+        room.pin(element, 'min-width', `${Math.max(own, Math.ceil(most.maxWidth - outside(style, 'x')))}px`)
       }
     }
     if (!inline && varies(most.minHeight, most.maxHeight, rect.height)) {
       const own = Number.parseFloat(style.minHeight) || 0
-      set(element, 'min-height', `${Math.max(own, Math.ceil(most.maxHeight - outside(style, 'y')))}px`)
+      room.pin(element, 'min-height', `${Math.max(own, Math.ceil(most.maxHeight - outside(style, 'y')))}px`)
     }
   }
 
   /** Give back every room kept, and forget every size seen. */
   const reset = (): void => {
-    for (const [element, kept] of saved) {
-      for (const [name, [value, priority]] of kept) {
-        if (value === '') element.style.removeProperty(name)
-        else element.style.setProperty(name, value, priority)
-      }
-    }
-    saved.clear()
+    room.release()
     seen = new WeakMap()
   }
 
@@ -293,7 +326,7 @@ export function createReserver(win: Window & typeof globalThis, doc: Document, h
     if (queued) return
     queued = true
     win.requestAnimationFrame(function again() {
-      if (hooks.dragging()) {
+      if (held !== undefined) {
         win.requestAnimationFrame(again)
         return
       }
@@ -303,6 +336,51 @@ export function createReserver(win: Window & typeof globalThis, doc: Document, h
       walk()
     })
   }
+
+  // --- a dragged slider holds still ------------------------------------------
+  const repin = (): void => {
+    if (held === undefined) return
+    const { element, axis } = held
+    if (!element.isConnected) {
+      letGo()
+      return
+    }
+    const rect = element.getBoundingClientRect()
+    const natural = (axis === 'x' ? rect.left : rect.top) - held.shift
+    const shift = Math.round((held.start - natural) * 100) / 100
+    if (shift === held.shift) return
+    held.shift = shift
+    held.pins.pin(element, 'translate', axis === 'x' ? `${shift}px 0` : `0 ${shift}px`)
+  }
+  const follow = (): void => {
+    if (held === undefined) return
+    repin()
+    held.frame = win.requestAnimationFrame(follow)
+  }
+  const letGo = (): void => {
+    if (held === undefined) return
+    win.cancelAnimationFrame(held.frame)
+    held.pins.release()
+    held = undefined
+  }
+  win.addEventListener('pointerdown', (event) => {
+    letGo()
+    const target = event.target
+    if (!(target instanceof HTMLInputElement) || target.type !== 'range' || target.disabled || event.button > 0) return
+    const rect = target.getBoundingClientRect()
+    const axis = rect.height > rect.width ? 'y' : 'x'
+    const { width, height } = win.getComputedStyle(target)
+    const pins = createPins()
+    const fixed = { width, 'min-width': width, 'max-width': width, height, 'min-height': height, 'max-height': height, flex: '0 0 auto', translate: 'none' }
+    for (const [name, value] of Object.entries(fixed)) pins.pin(target, name, value)
+    held = { element: target, axis, start: axis === 'x' ? rect.left : rect.top, shift: 0, pins, frame: 0 }
+    follow()
+  }, true)
+  // The widget's own handlers have run by the time the input reaches the window.
+  win.addEventListener('input', () => { repin() })
+  for (const type of ['pointerup', 'pointercancel']) win.addEventListener(type, () => { letGo() }, true)
+  // The frame itself losing the focus ends a drag; an element inside losing it does not.
+  win.addEventListener('blur', (event) => { if (event.target === win) letGo() })
 
   return {
     start(): void {
@@ -334,7 +412,7 @@ export function createReserver(win: Window & typeof globalThis, doc: Document, h
 }
 
 /** Tell the widget a control changed, as the reader's input would. */
-function fire(element: Element): void {
+export function fire(element: Element): void {
   element.dispatchEvent(new Event('input', { bubbles: true }))
   element.dispatchEvent(new Event('change', { bubbles: true }))
 }

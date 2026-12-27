@@ -10,7 +10,7 @@
  */
 
 import { TURN_DATA_KEY, UI_TOOL_NAME } from '../widget/identity.ts'
-import { asRecord, isShownMeta } from './read.ts'
+import { asRecord, idOf, isShownMeta, resultCallId } from './read.ts'
 
 /** One settled card in a turn. */
 export interface TurnCard {
@@ -76,15 +76,13 @@ export const turnDataDefinition = {
     const state = context.state
     const data = asRecord(match.event.data)
     if (match.event.type === 'tool/call') {
-      const callId = data.callId
-      if (typeof callId !== 'string' || state.calls.has(callId)) return state
+      const callId = idOf(data.callId)
+      if (callId === undefined || state.calls.has(callId)) return state
       return { ...state, calls: new Set([...state.calls, callId]) }
     }
     if (match.event.type !== 'tool/result') return state
-    const message = asRecord(data.message)
-    const source = asRecord(message.source)
-    const callId = typeof source.callId === 'string' ? source.callId : message.toolCallId
-    if (typeof callId !== 'string' || !state.calls.has(callId) || message.isError === true) return state
+    const callId = resultCallId(data)
+    if (callId === undefined || !state.calls.has(callId) || asRecord(data.message).isError === true) return state
     if (state.cards.some(card => card.callId === callId)) return state
     const seq = typeof match.event.seq === 'number' ? match.event.seq : Number.MAX_SAFE_INTEGER
     return { ...state, cards: [...state.cards, { seq, callId, meta: data.meta }] }

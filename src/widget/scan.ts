@@ -31,12 +31,24 @@ const LETTER = /[A-Za-z]/u
 const NAME = /[A-Za-z][\w:.-]*/uy
 const SPACE = /\s/u
 
+/** The last source split, which every reader of one widget asks for in turn. */
+let last: { source: string; found: readonly Piece[] } | undefined
+
 /**
- * Split a source into pieces.
+ * Split a source into pieces. The last split is kept, so the readers below,
+ * called one after another on the same source, split it once.
  * @param source - HTML, complete or a prefix.
  * @returns the pieces in order; their offsets cover the source without gaps.
  */
-export function pieces(source: string): Piece[] {
+export function pieces(source: string): readonly Piece[] {
+  if (last?.source === source) return last.found
+  const found = split(source)
+  last = { source, found }
+  return found
+}
+
+/** Split a source into pieces, afresh. */
+function split(source: string): Piece[] {
   const found: Piece[] = []
   const length = source.length
   let index = 0

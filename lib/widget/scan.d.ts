@@ -41,11 +41,12 @@ export type Piece = {
     closed: boolean;
 };
 /**
- * Split a source into pieces.
+ * Split a source into pieces. The last split is kept, so the readers below,
+ * called one after another on the same source, split it once.
  * @param source - HTML, complete or a prefix.
  * @returns the pieces in order; their offsets cover the source without gaps.
  */
-export declare function pieces(source: string): Piece[];
+export declare function pieces(source: string): readonly Piece[];
 /**
  * Decode the character references a widget's text and attributes commonly hold.
  * @param text - text as written.

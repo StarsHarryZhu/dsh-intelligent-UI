@@ -73,8 +73,8 @@ need the build first: run `node build.js` before the suite.
 - `runtime.test.ts` — the frame runtime in jsdom: streaming without running,
   activation order, kept values, forms and markers, room kept for what
   changes (with a stand-in layout), held sliders, locked choices and their
-  record, formulas typeset with the shipped KaTeX, theme, scroll inputs, and
-  messages.
+  record, formulas typeset with the shipped KaTeX, an error's line from the
+  lines the page sends, theme, scroll inputs, and messages.
 - `client.test.tsx` — the browser half through its real registration: the frame,
   streaming, sending and links, scrolling over a frame, kept values, revisions,
   the tool row, cards from before the rewrite, Turn data, cards in the reply,
@@ -109,10 +109,18 @@ need the build first: run `node build.js` before the suite.
   built bundle.
 - 2026-11-22: `placement.test.ts`, and the isolation rules that keep the host's
   markup read and added to from one file only.
+- 2026-12-15: the refactor kept every spec; the final render's expected
+  message gained each script's line (`client.test.tsx`), and
+  `runtime.test.ts` checks that an error names the widget's own line from it.
 - 2026-12-14: `tex.test.ts`; formulas in `runtime.test.ts` with the shipped
   KaTeX read from its chunk (`shippedFile` in `helpers.ts`); the page sending
   KaTeX only to a widget that may show a formula in `client.test.tsx`.
-- 2026-12-13: `manifest.test.ts` pins the 0.3.0 range, prereleases included.
+- `manifest.test.ts` checks the 0.4.0-rc.1 through 0.4.0 range
+  under both prerelease rules. `placement.test.ts` checks that all six input
+  and context row kinds leave cards in the answer.
+- Local image coverage spans path handling, authenticated URLs, preview clicks,
+  failure and removal in `client.test.tsx`, layout reports in `runtime.test.ts`,
+  message bounds in `bridge.test.ts` and the click gate in `isolation.test.ts`.
 - 2026-12-08: locked choices in `runtime.test.ts` (options, boxes a script
   sends, forms, a record put back), the `answered` message in
   `bridge.test.ts`, and its storage and revision in `client.test.tsx`.

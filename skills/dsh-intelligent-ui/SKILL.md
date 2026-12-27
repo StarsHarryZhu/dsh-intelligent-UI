@@ -5,11 +5,8 @@ description: Use when the ui_render tool is available and an answer would work b
 
 # Answering with interactive widgets
 
-`ui_render` shows a widget you write in HTML, SVG, CSS, and JavaScript, in the
-chat, where you call it. It runs in a sandboxed frame in the reader's browser:
-sliders, charts, and simulations respond without calling you, and a click can
-send the reader's next message. The tool description lists what the frame
-provides; this skill is about when and how to use it well.
+Use `ui_render` to draw a widget in the chat. It runs in a sandboxed frame in
+the reader's browser. Controls respond locally and a click can send a message.
 
 ## When a widget is the right answer
 
@@ -98,8 +95,10 @@ the way you describe.
   versions the tool description lists ship with the plugin and work offline;
   write their usual address with that version. Any other version or library
   loads from its code host while the reader is online.
-- Keep data in the widget. The frame reaches only the code hosts; it cannot see
-  the conversation, the reader's files, or other sites.
+- Keep data in the widget. For a local photo or plot, use a known path and
+  wrap the image in a link to the same file for a larger preview. Give it alt
+  text and dimensions. Avoid `..` and network shares. To switch images, toggle
+  `hidden` on existing images. Keep local files out of canvas.
 - Keep it short: build repeated parts in a loop. A long widget streams slowly.
 
 ## Sending, links, and questions
@@ -117,7 +116,7 @@ the way you describe.
   fields only, can be sent again.
 - A practice question never shows its answer or a "check" control. The answer
   belongs in your next reply, after the reader has answered.
-- `<a href>` and `openLink(url)` open a page in a new tab, after a click.
+- For web links, `<a href>` and `openLink(url)` open a new tab after a click.
 
 ## Revising a widget
 

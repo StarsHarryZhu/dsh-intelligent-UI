@@ -190,7 +190,7 @@ describe('the host half never runs a widget', () => {
 describe('the page never holds a widget\'s markup or code', () => {
   const page = sources(['src/client', 'src/widget'])
 
-  it('uses no network, no timers, no code evaluation, and no way to write markup', () => {
+  it('uses no network APIs, timers, code evaluation or way to write markup', () => {
     const banned = [
       /\bfetch\s*\(/u, /XMLHttpRequest/u, /WebSocket/u, /EventSource/u, /sendBeacon/u,
       /\beval\s*\(/u, /new\s+Function\b/u,
@@ -252,11 +252,13 @@ describe('the page never holds a widget\'s markup or code', () => {
     // Every message is dropped unless it comes from this widget's own frame, then read by the bridge.
     expect(widget).toMatch(/event\.source !== frame\.current\.contentWindow\) return\s+const action = readFrameMessage\(event\.data\)/u)
     expect(widget.match(/event\.data/gu)).toHaveLength(1)
-    // Speaking for the reader and opening pages both wait for a click inside the frame.
-    expect(widget).toMatch(/case 'send':\s+case 'open': \{\s+if \(!clickedInside\(frame\.current\)\)/u)
+    // Sending, previewing local images and opening pages share the same click gate.
+    expect(widget).toMatch(/case 'preview':\s+case 'send':\s+case 'open': \{\s+if \(!clickedInside\(frame\.current\)\)/u)
     expect(widget.match(/window\.open\(/gu)).toHaveLength(1)
     expect(widget).toContain("window.open(action.url, '_blank', 'noopener,noreferrer')")
     expect(users(page, /window\.open\(/u)).toEqual([join('src', 'client', 'widget.tsx')])
+    expect(users(page, /\.openFile\(/u)).toEqual([join('src', 'client', 'widget.tsx')])
+    expect(users(page, /api\/file|<img\b/u)).toEqual([join('src', 'client', 'images.tsx')])
   })
 })
 

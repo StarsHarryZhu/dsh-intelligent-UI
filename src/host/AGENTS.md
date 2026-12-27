@@ -79,7 +79,8 @@ them.
 **Problems are written for the model.** Each names what is wrong, where, and the
 action that removes it. `LIMITS.maxDiagnostics` caps the list.
 
-**No I/O inside a call.** `execute` reads its arguments and returns a value: no
+**No I/O inside a call.** The tool declares `host: 'independent'` so selecting
+an execution host leaves its name and schema intact. `execute` reads its arguments and returns a value: no
 file, no clock, no network, no randomness. The only files this half reads are its
 own skill's: the frontmatter when the skill row loads, and the body each time the
 host loads the skill, so an edited skill needs no restart. Both are located with

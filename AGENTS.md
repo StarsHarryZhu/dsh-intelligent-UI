@@ -30,10 +30,9 @@ metadata; the skill row registers one skill, `dsh-intelligent-ui`, which teaches
 the model when and how to draw. The browser half draws each widget in the reply
 as a Chat node of its own, outside the process a finished turn folds, so it sits
 between the text written before the call and the text written after it, growing
-as the arguments stream. It supports DeepSeek Harness 0.3.0, its prereleases
-included, on all three hosts it serves — the web UI, the macOS desktop app, and the
-Windows desktop app — through one `dsh.client` declaration, because the desktop
-apps wrap the same web client.
+as the arguments stream. It supports DeepSeek Harness 0.4.0-rc.1 through 0.4.0
+on the web UI and the macOS and Windows desktop apps. All three use one
+`dsh.client` declaration because the desktop apps wrap the same web client.
 
 ## 2. Constraints
 
@@ -44,8 +43,8 @@ DeepSeek Harness checkout: no change to `packages/`, `apps/`, `docs/`, or any
 tracked file, no pnpm workspace membership, no tsconfig aggregate entry.
 `git -C deepseek-harness status --porcelain` stays empty. The plugin reaches the
 host only through the published plugin contract: services on its context, slot
-registrations, the module table's `react` and `react-dom`, and the module
-loader's lazy files.
+registrations, the module table's `react` and `react-dom`, the module
+loader's lazy files, and Chat's authenticated file-display route for images.
 
 **Zero new session data.** No new session event type, ever, and no direct writes
 to a session log. A widget's message is an ordinary user message sent through the
@@ -69,7 +68,8 @@ assistant renderer.
 answer, the browser half reads four hooks the host renders: a code block's
 `.md-code-block` root and `[data-code-block-content]` body, each chat row's
 `data-chat-turn`, and the `data-chat-flow-kind` (`user`, `steering`,
-`context`, `turn-trigger`) of messages the model did not write, whose blocks it
+`command-input`, `question-reply`, `context`, `turn-trigger`) of messages
+the model did not write, whose blocks it
 never reads. Which block a card takes, and which blocks are
 hidden, `planPlacement` (`src/widget/blocks.ts`) decides from the blocks and the
 cards alone: a block naming a card, or the card it replaced, in that card's turn
@@ -112,6 +112,19 @@ rule that can be checked in code.
 6. A frame that fires `load` a second time has navigated away and is removed.
 7. Kept values are stored and handed back to the same frame; the page never
    interprets them.
+
+**Local image display.** The reader needs local images in cards. Giving the
+sandbox file access or sending it image bytes would let widget scripts copy
+private files. Instead the page uses the same authenticated file-display route
+as Chat, only as an image source, through the host's filesystem policy. It
+resolves literal image references in the settled card against the Chat node's
+working directory. It rejects network shares, traversal and other file types.
+The frame reports bounded rectangles and indices into those references. The
+page clips images to the card and never sends resolved paths, file URLs, load
+results or pixels back. A literal image link can invoke Chat's own file preview
+under the same click and rate checks as an external link. Ordinary open requests
+still accept only HTTP(S). No new sandbox token, CSP origin or session data.
+
 Widening any of these is a security change: argue it here first.
 
 **The host half never runs the model's code.** `src/host/check.ts` compiles
@@ -138,9 +151,9 @@ refuses a file that does not match.
 **Three platforms, one registration.** The plugin must work on the web UI, the
 macOS desktop app, and the Windows desktop app. `dsh.client.platform` is `"web"`
 — the only value the module registry serves — and that one declaration is also
-what both desktop apps load. `engines.dsh` is `>=0.3.0-0 <0.3.1-0`, the range
-the host enforces with prereleases included; the `@deepseek-ai/dsh-tools` peer
-matches it. The 0.3 hosts run React 19 from the module table, which also
+what both desktop apps load. The host checks `engines.dsh` with prereleases
+included. Keep `>=0.4.0-rc.1 <0.4.1-0` in sync with
+both `@deepseek-ai/dsh-tools` ranges. The hosts run React 19 from the module table, which also
 provides `react-dom`, so the manifest declares no `dsh.client.external`. Nothing branches on the operating system. The package
 installs from a git checkout without a build step, so `lib/` is committed, no
 install-time script exists, line endings are pinned by `.gitattributes`, and the
@@ -214,7 +227,7 @@ run` is the full check. `lib/` is generated: edit `src/`, never `lib/`.
 - `tsconfig.client.json` — the browser-half compile (`src` → `.client-build`, no
   Node types).
 - `tsconfig.frame.json` — the frame-runtime compile (`src` → `.frame-build`, no
-  Node types).
+  Node types, no comments, because every frame carries the runtime).
 - `vitest.config.ts` — the test runner configuration.
 - `README.md` and `README-zh.md` — the package documentation in English and
   Chinese.
@@ -244,6 +257,11 @@ run` is the full check. `lib/` is generated: edit `src/`, never `lib/`.
 
 **Done.**
 
+- DeepSeek Harness 0.4.0-rc.1, 2026-12-27. The engine and both dsh-tools
+  ranges start at RC1 and exclude all 0.4.1 builds. The tool declares
+  `host: 'independent'`. Placement skips command input and question replies.
+  The packed plugin ran in the RC1 web UI with a mock model and headless
+  Chrome, including inline local images and previews (`docs/VERIFY.md`).
 - **The rewrite of 2026-11-17.** The DIL engine — a declarative language over a
   catalog of 36 components, compiled on the host and drawn by React — was
   replaced by a sandboxed engine that runs the model's own HTML, SVG, CSS, and
@@ -276,6 +294,16 @@ run` is the full check. `lib/` is generated: edit `src/`, never `lib/`.
   stands wherever the answer writes a ```widget block holding its card id; the
   result hands the model that block (`tests/placement.test.ts`,
   `tests/client.test.tsx`, `docs/VERIFY.md` step 4).
+- Refactor, 2026-12-15: the reader asked to tidy the whole codebase, with
+  behaviour unchanged. The frame runtime, which every widget's document
+  carries, went from 118,958 to 77,437 bytes (no comments, no HTML scanner:
+  the page sends each script's line); `runtime.ts` lost its shipped-library,
+  slider, and form code to `shipped.ts`, `reserve.ts`, and `answers.ts`;
+  `math.ts`, the reply card and the tool row, the two Definitions, the theme
+  declarations, and the build's two loaders each share one copy of what they
+  repeated; `pieces` splits a source once for all its readers. 302 specs, the
+  three type checks, and a headless Chrome run comparing the old and new
+  runtimes agree (`src/frame/AGENTS.md`).
 - LaTeX typeset in any text, 2026-12-14: the reader asked for it, because
   models wrote formulas without loading KaTeX and they showed as source. The
   page sends the shipped KaTeX to every widget whose source may show a formula,
@@ -348,8 +376,7 @@ run` is the full check. `lib/` is generated: edit `src/`, never `lib/`.
   most one live pass each, and step 4's first prompt has none: streaming, the
   form, runtime errors, reload, and themes still need a full run, and the
   description and skill need tuning from it.
-- **The web UI and the Windows desktop app** have not loaded this build; macOS
-  has, by `link:` to the checkout.
+- **Both desktop apps** and a live model still need RC1 verification.
 - **Native components, image search, entity cards, and attachments**, which
   ChatGPT offers through services the harness does not give plugins.
 - **Sibling plugins** that teach DIL need their prompts updated: the

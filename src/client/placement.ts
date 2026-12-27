@@ -23,8 +23,6 @@
 
 import { namedCard, planPlacement, type BlockEntry, type CardEntry } from '../widget/blocks.ts'
 
-export { namedCard }
-
 /** A code block the host's Markdown renders. */
 export const CODE_BLOCK = '.md-code-block'
 
@@ -62,11 +60,11 @@ interface Claim {
 }
 
 /**
- * Rows holding a message the model did not write: the reader's own, sent at
- * the start of a turn or while it runs, and context other parts inject. Their
- * blocks are never read.
+ * The host gives command input and answers to questions their own row kinds.
+ * Skip them along with other reader messages and injected context.
  */
-const INPUT_ROW = ['user', 'steering', 'context', 'turn-trigger'].map(kind => `[data-chat-flow-kind="${kind}"]`).join(', ')
+const INPUT_ROW = ['user', 'steering', 'command-input', 'question-reply', 'context', 'turn-trigger']
+  .map(kind => `[data-chat-flow-kind="${kind}"]`).join(', ')
 
 /** The turn number a row or a node inside one carries. */
 function turnOf(element: Element): number | undefined {

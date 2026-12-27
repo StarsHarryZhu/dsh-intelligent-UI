@@ -30,21 +30,23 @@ export function gamma(x: number): number {
     return Number.POSITIVE_INFINITY
   }
   if (x < 0.5) return Math.PI / (Math.sin(Math.PI * x) * gamma(1 - x))
-  const z = x - 1
-  let sum = LANCZOS[0] as number
-  for (let index = 1; index < LANCZOS.length; index += 1) sum += (LANCZOS[index] as number) / (z + index)
-  const t = z + 7.5
+  const { z, t, sum } = lanczos(x)
   return Math.sqrt(2 * Math.PI) * t ** (z + 0.5) * Math.exp(-t) * sum
 }
 
 /** Natural log of |Γ(x)|, for binomials too large to multiply out. */
 function logGamma(x: number): number {
   if (x < 0.5) return Math.log(Math.PI / Math.abs(Math.sin(Math.PI * x))) - logGamma(1 - x)
+  const { z, t, sum } = lanczos(x)
+  return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(sum)
+}
+
+/** The parts of the Lanczos approximation at x ≥ 1/2: Γ(x) = √(2π) t^(z+½) e^(−t) · sum. */
+function lanczos(x: number): { z: number; t: number; sum: number } {
   const z = x - 1
   let sum = LANCZOS[0] as number
   for (let index = 1; index < LANCZOS.length; index += 1) sum += (LANCZOS[index] as number) / (z + index)
-  const t = z + 7.5
-  return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(sum)
+  return { z, t: z + 7.5, sum }
 }
 
 /** Factorials 0! … 170!, computed once by exact repeated multiplication. */
@@ -262,44 +264,51 @@ export function differentiate(f: RealFunction, x: number, order: 1 | 2): number 
   const size = Math.abs(x)
   const starts = [0.1, 0.01, 0.001, 1e-5].map(part => part * Math.max(1, size))
   if (size > 0 && size < 1) starts.push(0.1 * size, 0.01 * size)
+  // Ridders: central differences at steps shrinking by 1.4, whose error is even in the step.
+  const difference = (step: number): number => (order === 1
+    ? (f(x + step) - f(x - step)) / (2 * step)
+    : (f(x + step) - 2 * f(x) + f(x - step)) / (step * step))
   for (const start of starts) {
-    const { value, error } = ridders(f, x, order, start)
+    const { value, error } = extrapolate(n => difference(start / 1.4 ** n), 10, 1.4 ** 2)
     if (Number.isFinite(value) && error <= 1e-6 * Math.max(1, Math.abs(value))) return value
   }
   return Number.NaN
 }
 
-/** One Ridders table from a first step: the best estimate and its error bound. */
-function ridders(f: RealFunction, x: number, order: 1 | 2, first: number): { value: number; error: number } {
-  const shrink = 1.4
-  const shrink2 = shrink * shrink
-  const size = 10
-  let h = first
-  const difference = (step: number): number => (order === 1
-    ? (f(x + step) - f(x - step)) / (2 * step)
-    : (f(x + step) - 2 * f(x) + f(x - step)) / (step * step))
-  const table: number[][] = [[difference(h)]]
-  let best = Number.NaN
+/**
+ * Extrapolate samples taken at shrinking steps to a zero step (Neville's
+ * scheme), searching the tableau the way Ridders' method does: the entry that
+ * changed least wins, and the search stops as soon as rounding noise grows.
+ * @param sample - the n-th sample, at the n-th step; one without a value ends the table.
+ * @param rows - most samples.
+ * @param ratio - how much the leading error term shrinks from one step to the next.
+ * @returns the best estimate and its error bound; NaN when no sample had a value.
+ */
+function extrapolate(sample: (n: number) => number, rows: number, ratio: number): { value: number; error: number } {
+  let above: number[] = []
+  let value = Number.NaN
   let error = Number.POSITIVE_INFINITY
-  for (let i = 1; i < size; i += 1) {
-    h /= shrink
-    const row = [difference(h)]
-    let factor = shrink2
+  for (let i = 0; i < rows; i += 1) {
+    const first = sample(i)
+    if (!Number.isFinite(first)) break
+    const row = [first]
+    let factor = ratio
     for (let j = 1; j <= i; j += 1) {
-      const above = (table[i - 1] as number[])[j - 1] as number
-      const next = ((row[j - 1] as number) * factor - above) / (factor - 1)
+      const here = row[j - 1] as number
+      const up = above[j - 1] as number
+      const next = here + (here - up) / (factor - 1)
       row.push(next)
-      factor *= shrink2
-      const local = Math.max(Math.abs(next - (row[j - 1] as number)), Math.abs(next - above))
+      factor *= ratio
+      const local = Math.max(Math.abs(next - here), Math.abs(next - up))
       if (local <= error) {
         error = local
-        best = next
+        value = next
       }
     }
-    table.push(row)
-    if (Math.abs((row[i] as number) - ((table[i - 1] as number[])[i - 1] as number)) >= 2 * error) break
+    if (i > 0 && Math.abs((row[i] as number) - (above[i - 1] as number)) >= 2 * error) break
+    above = row
   }
-  return { value: best, error }
+  return { value, error }
 }
 
 /**
@@ -351,35 +360,9 @@ export function limit(f: RealFunction, at: number, side: -1 | 0 | 1): number {
  * searches it, and the search stops as soon as rounding noise starts to grow.
  */
 function oneSided(f: RealFunction, at: number, side: -1 | 1, scale: number): number {
-  const rows = 12
-  let step = 0.1 * scale
-  const first = f(at + side * step)
-  if (Number.isFinite(first)) {
-    const table: number[][] = [[first]]
-    let best = Number.NaN
-    let error = Number.POSITIVE_INFINITY
-    for (let i = 1; i < rows; i += 1) {
-      step /= 2
-      const sample = f(at + side * step)
-      if (!Number.isFinite(sample)) break
-      // Neville to a zero step with steps halving: T[i][j] = T[i][j−1] + (T[i][j−1] − T[i−1][j−1]) / (2^j − 1)
-      const row = [sample]
-      for (let j = 1; j <= i; j += 1) {
-        const here = row[j - 1] as number
-        const above = (table[i - 1] as number[])[j - 1] as number
-        const next = here + (here - above) / (2 ** j - 1)
-        row.push(next)
-        const local = Math.max(Math.abs(next - here), Math.abs(next - above))
-        if (local <= error) {
-          error = local
-          best = next
-        }
-      }
-      table.push(row)
-      if (Math.abs((row[i] as number) - ((table[i - 1] as number[])[i - 1] as number)) >= 2 * error) break
-    }
-    if (Number.isFinite(best) && error <= 1e-8 * Math.max(1, Math.abs(best))) return best
-  }
+  // Steps halve, and a power series in the step loses one power per column.
+  const { value, error } = extrapolate(n => f(at + side * 0.1 * scale / 2 ** n), 12, 2)
+  if (Number.isFinite(value) && error <= 1e-8 * Math.max(1, Math.abs(value))) return value
   return rawLimit(f, at, side, scale)
 }
 

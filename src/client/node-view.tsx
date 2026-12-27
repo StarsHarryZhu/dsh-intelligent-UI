@@ -23,8 +23,8 @@ import { readArguments } from './card-node.ts'
 import type { ChatNodeProps, TurnLike } from './host.ts'
 import { translator } from './locales.ts'
 import { rowOf, watchPlacement } from './placement.ts'
-import { asArray, asRecord, readCardId, readMeta } from './read.ts'
-import { Contained, LegacyCard, revisionOf, Widget, type WidgetEnv, type WidgetStage } from './widget.tsx'
+import { asArray, asRecord, callView, memoryKey, readCardId, readMeta } from './read.ts'
+import { Contained, LegacyCard, revisionOf, stageOf, Widget, type WidgetEnv } from './widget.tsx'
 
 /** Snapshot stand-in when the host offers no observable source; stable, so React never loops. */
 const NO_SOURCE = Symbol('dsh-intelligent-ui.no-source')
@@ -59,17 +59,14 @@ function CardNodeBody(props: ChatNodeProps & { env: WidgetEnv }): ReactNode {
   const read = useMemo(() => readArguments(args), [args])
   const metaValue = live ? undefined : data.meta
   const meta = useMemo(() => (metaValue === undefined ? undefined : readMeta(metaValue)), [metaValue])
-  const source = live ? read.source : meta?.kind === 'widget' ? meta.source : undefined
-  const legacy = !live && meta?.kind === 'legacy' ? meta.text : undefined
+  const { source, legacy, drawable, revises } = callView(live ? read : undefined, meta)
   const location = props.node?.location
   const turn = location?.kind === 'turn' || location?.kind === 'step' ? location.turn : undefined
   const redrawn = useRedrawnInTurn(turn, callId)
-  const memoryKey = `${props.sessionId ?? ''}:${callId ?? ''}`
-  const drawable = legacy !== undefined || (source !== undefined && source.trim() !== '')
+  const key = memoryKey(props.sessionId, callId)
   const shown = callId !== undefined && drawable && !redrawn
   // While this copy is on the page, the call's tool row stays a status line.
-  useEffect(() => (shown ? env.presence.enter(memoryKey) : undefined), [env.presence, shown, memoryKey])
-  const revises = live ? readCardId(read.revises) : meta?.kind === 'widget' ? meta.revises : undefined
+  useEffect(() => (shown ? env.presence.enter(key) : undefined), [env.presence, shown, key])
   const placement = usePlacement(shown && legacy === undefined && callId !== undefined ? [callId, ...(revises === undefined ? [] : [revises])] : [])
   if (!shown) return null
   if (legacy !== undefined) {
@@ -79,18 +76,17 @@ function CardNodeBody(props: ChatNodeProps & { env: WidgetEnv }): ReactNode {
       </div>
     )
   }
-  const stage: WidgetStage = phase === 'preparing' ? 'streaming' : phase === 'start' ? 'complete' : 'ready'
   if (placement.probe !== null) return placement.probe
+  // Only a settled revision marks the earlier card as revised.
   const reply = (
     <div className="dsh-iui-reply" data-dsh-intelligent-ui="reply" data-state={live ? 'running' : 'ready'} data-placed={placement.slot === null ? undefined : ''}>
       <Widget
         env={env}
         source={source ?? ''}
-        stage={stage}
-        memoryKey={memoryKey}
+        stage={stageOf(phase)}
+        memoryKey={key}
         cardId={callId}
         kit={props}
-        // A preview starts from the revised card's values; only a settled result marks the earlier card as revised.
         revision={revisionOf(props.sessionId, revises, live ? undefined : callId)}
       />
     </div>

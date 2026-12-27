@@ -22,6 +22,11 @@ async function run(args: Record<string, unknown>, exec: Record<string, unknown> 
 const BASE_CSS = readFileSync(join(import.meta.dirname, '..', 'src', 'frame', 'base.css'), 'utf8')
 
 describe('the harness and the provider accept this definition', () => {
+  it('needs no execution host and leaves host selection out of the widget arguments', () => {
+    expect(tool.host).toBe('independent')
+    expect(tool.parameters.properties).not.toHaveProperty('host')
+  })
+
   it('sends the provider JSON Schema with one required argument', () => {
     // `parameters` travels to the model verbatim; the authoring dialect reaching
     // the wire once made a provider refuse the whole tool.
@@ -91,6 +96,8 @@ describe('what the model is told', () => {
     for (const library of LIBRARIES) expect(UI_TOOL_DESCRIPTION, library.id).toContain(library.title)
     expect(UI_TOOL_DESCRIPTION).toContain(LIBRARIES[0]?.example)
     expect(UI_TOOL_DESCRIPTION).toContain('revises')
+    expect(UI_TOOL_DESCRIPTION).toContain('<img src="./plot.png"')
+    expect(UI_TOOL_DESCRIPTION).toContain('<a href="./plot.png"')
     expect(UI_TOOL_DESCRIPTION).toMatch(/Placement: [^\n]*```widget, the card id from the result, ```/u)
   })
 

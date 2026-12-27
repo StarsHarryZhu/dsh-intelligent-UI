@@ -21,6 +21,7 @@ import { EXAMPLE } from '../src/host/model-brief.ts'
 import { buildPresentationMeta, createUIRenderTool } from '../src/host/tool.ts'
 import { readArguments } from '../src/client/card-node.ts'
 import { createEditsStore, readMemory, type StorageLike } from '../src/client/edits.ts'
+import { imageReferences } from '../src/client/images.tsx'
 import { createLibraryLoader } from '../src/client/libraries.ts'
 import { readMeta } from '../src/client/read.ts'
 import { readTheme } from '../src/client/theme.ts'
@@ -324,7 +325,8 @@ describe('a widget stands in a sandboxed frame', () => {
     expect(frame.posted.map(message => message.t)).toEqual(['theme', 'render'])
     expect(frame.origins).toEqual(['*', '*'])
     expect(Object.keys(frame.posted[0] as object).sort()).toEqual(['channel', 'dark', 'lang', 't', 'vars'])
-    expect(frame.posted[1]).toEqual({ channel: CHANNEL, t: 'render', html: EXAMPLE, final: true })
+    // The line each script starts on comes along, so the frame names the widget's own line in an error.
+    expect(frame.posted[1]).toEqual({ channel: CHANNEL, t: 'render', html: EXAMPLE, final: true, lines: [7] })
     expect(JSON.stringify(frame.posted)).not.toMatch(/session-1|call-secret-id/u)
   })
 
@@ -413,7 +415,7 @@ describe('while the source streams in', () => {
     view.rerender(<CardNode node={settledNode('call-s', await settle(source))} {...kit()} />)
     await frame.ran()
     expect(view.container.querySelector('iframe')).toBe(frame.iframe)
-    expect(frame.of('render').at(-1)).toEqual({ channel: CHANNEL, t: 'render', html: source, final: true })
+    expect(frame.of('render').at(-1)).toEqual({ channel: CHANNEL, t: 'render', html: source, final: true, lines: [2] })
     view.rerender(<CardNode node={settledNode('call-s', await settle(source))} {...kit()} />)
     await new Promise((resolve) => { setTimeout(resolve, 80) })
     expect(frame.of('render').filter(message => message.final === true)).toHaveLength(1)
@@ -431,6 +433,108 @@ describe('while the source streams in', () => {
     const { CardNode } = loadClient()
     const view = render(<CardNode node={streamingNode('call-s', { title: 'Plan', source: '' })} {...kit()} />)
     expect(view.container.innerHTML).toBe('')
+  })
+})
+
+describe('local images stay on the page', () => {
+  const box = { index: 0, x: 20, y: 8, width: 320, height: 180, cover: false }
+
+  it('resolves literal image references on both platforms and decodes each once', () => {
+    const source = '<img src="./图%20片/a&amp;b.jpg" alt="plot"><a href="./图%20片/a&amp;b.jpg">Zoom</a>'
+      + '<img src="file:///C:/Photos/%2520.webp"><img src="/plots/one.GIF?v=4"><img src="D:\\pics\\two.avif">'
+    const refs = imageReferences(source, 'C:\\work\\')
+    expect(refs.map(ref => ref.path)).toEqual(['C:/work/图 片/a&b.jpg', 'C:/Photos/%20.webp', '/plots/one.GIF', 'D:/pics/two.avif'])
+    expect(refs[0]).toMatchObject({ alt: 'plot', link: true })
+    expect(imageReferences(source)[0]?.path).toBeUndefined()
+    expect(imageReferences(source, '//server/share')[0]?.path).toBeUndefined()
+    expect(imageReferences('<a href="file:///tmp/one.png">File</a>', '/work')[0]?.path).toBe('/tmp/one.png')
+  })
+
+  it('excludes scripts, comments, incomplete tags, shares, traversal, non-images and network addresses', () => {
+    const bad = ['//server/a.png', '\\\\server\\a.jpg', 'file://server/x.png', 'file:////server/share/y.png',
+      'javascript:x.png', 'C:x.png', 'a/../b.png', '%2e%2e%5cfoo.png', 'a%00.png', 'a%zz.png', 'secret.txt', 'x.svg',
+      'https://example.org/a.jpg', 'data:image/png;base64,abc', 'file:///tmp/f.txt?name=a.png', 'blob:x.png']
+    const source = bad.map(path => '<img src="' + path + '"><a href="' + path + '">View</a>').join('')
+      + '<script>const x = \'<img src="ghost.png">\'</script><!--<img src="b.png">--><img src="partial.png"'
+    expect(imageReferences(source, '/work')).toEqual([])
+    const many = Array.from({ length: LIMITS.maxLocalImages + 1 }, (_, i) => '<img src="' + i + '.bmp">').join('')
+    expect(imageReferences(many, '/work')).toHaveLength(LIMITS.maxLocalImages)
+    const path = 'x'.repeat(LIMITS.maxLinkChars - 4) + '.png'
+    expect(imageReferences('<img src="' + path + '"><img src="y' + path + '">', '/work')).toHaveLength(1)
+  })
+
+  it('loads only the static image via the host and leaves no image after removal or navigation', async () => {
+    const { CardNode } = loadClient()
+    const meta = await settle('<img src="plots/a%20b.png" alt="Sales"><a href="/tmp/other.gif">Other</a>')
+    const view = render(<CardNode node={settledNode('call-1', meta)} cwd="/private/project" {...kit()} />)
+    const frame = frameIn(view.container)
+    await frame.ran()
+    expect(frame.of('render')[0]?.images).toEqual(['plots/a%20b.png', '/tmp/other.gif'])
+    expect(view.container.querySelector('img')).toBeNull()
+    frame.say({ t: 'images', boxes: [{ ...box, index: 1 }, { ...box, index: 2 }] })
+    expect(view.container.querySelector('img')).toBeNull()
+    frame.say({ t: 'images', boxes: [{ ...box, path: '/another.png', url: 'https://example.org' }] })
+    const img = screen.getByAltText('Sales') as HTMLImageElement
+    const url = new URL(img.src)
+    expect(url.origin).toBe(location.origin)
+    expect(url.pathname).toBe('/api/file')
+    expect(url.searchParams.get('path')).toBe('/private/project/plots/a b.png')
+    expect(img.parentElement?.style.width).toBe('320px')
+    expect(img.getAttribute('referrerpolicy')).toBe('no-referrer')
+    fireEvent.error(img)
+    expect(screen.getByText('Local image unavailable Sales')).toBeTruthy()
+    expect(JSON.stringify(frame.posted)).not.toMatch(/private|api\/file|unavailable/u)
+    frame.say({ t: 'images', boxes: [] })
+    expect(view.container.querySelector('.dsh-iui-image')).toBeNull()
+    frame.say({ t: 'images', boxes: [box] })
+    fireEvent.load(frame.iframe)
+    expect(view.container.querySelector('.dsh-iui-image')).toBeNull()
+  })
+
+  it.each([
+    ['https://host.test/app/', 'https://host.test', 'https://host.test/app/api/file'],
+    ['dsh-app://app/', 'dsh-app://app', 'dsh-app://app/api/file'],
+    ['https://elsewhere.test/', 'https://host.test', undefined],
+    ['file:///app/', 'file:///app/', undefined],
+  ])('keeps the host transport and deployment prefix for %s', async (base, origin, expected) => {
+    const { CardNode } = loadClient()
+    const meta = await settle('<img src="./a.png">')
+    const view = render(<CardNode node={settledNode('call-1', meta)} cwd="/work" {...kit()} />)
+    const frame = frameIn(view.container)
+    await frame.ran()
+    vi.spyOn(document, 'baseURI', 'get').mockReturnValue(base)
+    vi.stubGlobal('location', new URL(origin))
+    frame.say({ t: 'images', boxes: [box] })
+    expect(view.container.querySelector('img')?.getAttribute('src')?.split('?')[0]).toBe(expected)
+  })
+
+  it('requires a click and an explicit anchor for a preview, and shares the send limit', async () => {
+    const { CardNode, conversation } = loadClient()
+    const openFile = vi.fn()
+    const meta = await settle('<a href="./chart.png">Preview</a><img src="inline.jpg">')
+    const view = render(<CardNode node={settledNode('call-1', meta)} cwd="/work" openFile={openFile} {...kit()} />)
+    const frame = frameIn(view.container)
+    await frame.ran()
+    frame.say({ t: 'preview', index: 0 })
+    expect(openFile).not.toHaveBeenCalled()
+    clickInside(frame.iframe)
+    frame.say({ t: 'preview', index: 0, path: '/secret.txt' })
+    frame.say({ t: 'preview', index: 0 })
+    frame.say({ t: 'send', text: 'extra' })
+    expect(openFile).toHaveBeenCalledExactlyOnceWith('/work/chart.png')
+    expect(conversation.send).not.toHaveBeenCalled()
+  })
+
+  it('does not open an image-only destination or trust the frame to supply a filename', async () => {
+    const { CardNode } = loadClient()
+    const openFile = vi.fn()
+    const meta = await settle('<img src="/work/photo.png">')
+    const view = render(<CardNode node={settledNode('call-1', meta)} openFile={openFile} {...kit()} />)
+    const frame = frameIn(view.container)
+    await frame.ran()
+    clickInside(frame.iframe)
+    frame.say({ t: 'preview', index: 0, path: '/secret.txt' })
+    expect(openFile).not.toHaveBeenCalled()
   })
 })
 
@@ -622,7 +726,7 @@ describe('what a widget keeps outlives the page', () => {
     const reloaded = frameIn(again.container)
     expect(reloaded.iframe.style.height).toBe('222px')
     await reloaded.ran()
-    expect(reloaded.of('render')[0]).toEqual({ channel: CHANNEL, t: 'render', html: EXAMPLE, final: true, state: { count: 2 }, controls: { seats: '20' }, answered: { prompts: [0], fields: [[2, true]] } })
+    expect(reloaded.of('render')[0]).toEqual({ channel: CHANNEL, t: 'render', html: EXAMPLE, final: true, lines: [7], state: { count: 2 }, controls: { seats: '20' }, answered: { prompts: [0], fields: [[2, true]] } })
   })
 
   it('keeps one session\'s widgets apart from another\'s', async () => {

@@ -58,11 +58,13 @@ proven.
   of the DIL catalog, went with the DIL; the widgets the skill teaches take its
   place as examples.
 - `VERIFY.md` records the headless Chrome run of 2026-11-17 on the built bundle.
+- The RC1 web run used the packed plugin and a mock model. It covered local
+  images and previews alongside placement, interaction and reload.
 
 **Not done.**
 
-- **No live run of the new engine.** Parts 1 to 3 of `VERIFY.md` have not been
-  run against it; the DIL builds' records are in the file's git history.
+- **RC1 live verification.** A full run with a live model and both desktop
+  runs remain open.
 - **W4 of `VERIFY.md` has never passed.** Developing on Windows failed on
   2026-10-16 with its output lost.
 

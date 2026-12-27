@@ -12,19 +12,21 @@
  */
 
 import { Component, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { type Answered, CHANNEL, type Json, SCROLL_INTERVAL_MS, type ScrollInput, type ToFrame, type Unmarked } from '../widget/messages.ts'
+import { CHANNEL, type ImageBox, type Json, SCROLL_INTERVAL_MS, type ScrollInput, type ToFrame, type Unmarked } from '../widget/messages.ts'
 import { normalizeSource } from '../widget/normalize.ts'
 import { FRAME_SANDBOX } from '../widget/policy.ts'
-import { addresses, moduleAddresses } from '../widget/scan.ts'
+import { addresses, moduleAddresses, scriptBlocks } from '../widget/scan.ts'
 import { mentionsTex, TEX_FILES } from '../widget/tex.ts'
 import { readFrameMessage, type FrameAction } from './bridge.ts'
 import { copyText } from './clipboard.ts'
 import { frameDocument, type FrameParts } from './document.ts'
 import type { CardMemory, EditsStore } from './edits.ts'
 import type { SessionKit } from './host.ts'
+import { imageReferences, LocalImages } from './images.tsx'
 import type { LibraryLoader } from './libraries.ts'
 import { translator, type CopyKey } from './locales.ts'
 import type { Presence } from './presence.ts'
+import { memoryKey } from './read.ts'
 import { readTheme, watchTheme, type FrameTheme } from './theme.ts'
 
 /** What every widget on the page shares. */
@@ -53,6 +55,15 @@ export type MessageSender = (sessionId: string | undefined, text: string) => Pro
 /** How far a widget's source has come. */
 export type WidgetStage = 'streaming' | 'complete' | 'ready'
 
+/**
+ * How far a call's widget has come.
+ * @param phase - the call's phase: its arguments streaming, recorded, or answered.
+ * @returns the widget's stage.
+ */
+export function stageOf(phase: 'preparing' | 'start' | 'result'): WidgetStage {
+  return phase === 'preparing' ? 'streaming' : phase === 'start' ? 'complete' : 'ready'
+}
+
 /** How a card relates to the earlier card it revises. */
 export interface Revision {
   /** Memory key of the earlier card, whose kept values this card starts from. */
@@ -70,7 +81,7 @@ export interface Revision {
  */
 export function revisionOf(sessionId: string | undefined, revises: string | undefined, callId?: string): Revision | undefined {
   if (revises === undefined || revises === callId) return undefined
-  return { key: `${sessionId ?? ''}:${revises}`, ...(callId === undefined ? {} : { by: callId }) }
+  return { key: memoryKey(sessionId, revises), ...(callId === undefined ? {} : { by: callId }) }
 }
 
 /** Props of one widget. */
@@ -128,10 +139,11 @@ export function Widget(props: WidgetProps): ReactNode {
     if (earlier.revisedBy !== revisedBy) store.set(revisedKey, { ...earlier, revisedBy })
   }, [store, revisedKey, revisedBy, memoryKey])
   const html = useMemo(() => normalizeSource(props.source), [props.source])
+  const images = useMemo(() => imageReferences(html, kit.cwd), [html, kit.cwd])
   const [unfolded, setUnfolded] = useState(false)
   const [errors, setErrors] = useState<string[]>([])
   const [notice, setNotice] = useState<{ key: CopyKey; text?: string } | undefined>(undefined)
-  const send = useSender(env.sendMessage, kit.sessionId, setNotice)
+  const send = senderFor(env.sendMessage, kit.sessionId, setNotice)
   const update = useCallback((change: (current: CardMemory) => CardMemory, keep = true) => {
     store.set(memoryKey, change(store.get(memoryKey) ?? base), keep)
   }, [store, memoryKey, base])
@@ -152,6 +164,8 @@ export function Widget(props: WidgetProps): ReactNode {
       <WidgetFrame
         env={env}
         html={html}
+        images={images}
+        openFile={kit.openFile}
         stage={props.stage}
         memory={memory}
         update={update}
@@ -194,6 +208,8 @@ function carriedMemory(earlier: CardMemory | undefined): CardMemory {
 interface FrameProps {
   env: WidgetEnv
   html: string
+  images: ReturnType<typeof imageReferences>
+  openFile?: SessionKit['openFile']
   stage: WidgetStage
   memory: CardMemory
   update: (change: (current: CardMemory) => CardMemory, keep?: boolean) => void
@@ -232,6 +248,7 @@ function WidgetFrame(props: FrameProps): ReactNode {
   const [near, setNear] = useState(() => !settled || typeof IntersectionObserver !== 'function')
   const [height, setHeight] = useState(() => props.memory.height ?? (settled ? 120 : 0))
   const [broken, setBroken] = useState(false)
+  const [boxes, setBoxes] = useState<ImageBox[]>([])
   const [opening] = useState(pageTheme)
   const [srcdoc] = useState(() => frameDocument(env.parts, opening))
   // The frame element carries the colour scheme its document uses: where the two
@@ -265,7 +282,8 @@ function WidgetFrame(props: FrameProps): ReactNode {
   const push = useCallback(async (): Promise<void> => {
     const state = live.current
     if (!state.ready || state.final) return
-    const { html, stage: now, memory } = state.props
+    const { html, stage: now, memory, images } = state.props
+    const references = images.length ? { images: images.map(image => image.literal) } : {}
     if (now === 'ready') {
       state.final = true
       await sendLibraries(html)
@@ -273,9 +291,11 @@ function WidgetFrame(props: FrameProps): ReactNode {
         t: 'render',
         html,
         final: true,
+        ...references,
+        lines: scriptBlocks(html).map(block => block.line),
         ...(memory.state === undefined ? {} : { state: memory.state }),
         ...(memory.controls === undefined ? {} : { controls: { ...memory.controls } as Record<string, Json> }),
-        ...(memory.answered === undefined ? {} : { answered: memory.answered as unknown as Answered }),
+        ...(memory.answered === undefined ? {} : { answered: memory.answered }),
       })
       return
     }
@@ -283,7 +303,7 @@ function WidgetFrame(props: FrameProps): ReactNode {
     state.posted = html
     state.lastStream = performance.now()
     void sendLibraries(html)
-    post({ t: 'render', html, final: false })
+    post({ t: 'render', html, final: false, ...references })
   }, [post, sendLibraries])
 
   // A streamed source is sent at most every STREAM_INTERVAL_MS; the settled one at once.
@@ -367,11 +387,15 @@ function WidgetFrame(props: FrameProps): ReactNode {
           current.update(memory => ({ ...memory, controls: action.value }))
           return
         case 'answered':
-          current.update(memory => ({ ...memory, answered: action.value as unknown as Json }))
+          current.update(memory => ({ ...memory, answered: action.value }))
           return
         case 'error':
           current.onError(action.message)
           return
+        case 'images':
+          if (state.final && current.images.length) setBoxes(action.boxes)
+          return
+        case 'preview':
         case 'send':
         case 'open': {
           // Only a click inside this frame, just now, lets a widget speak or open a page.
@@ -383,7 +407,17 @@ function WidgetFrame(props: FrameProps): ReactNode {
           if (now - state.lastSend < SEND_INTERVAL_MS) return
           state.lastSend = now
           if (action.kind === 'send') current.send(action.text)
-          else window.open(action.url, '_blank', 'noopener,noreferrer')
+          else if (action.kind === 'open') window.open(action.url, '_blank', 'noopener,noreferrer')
+          else {
+            const image = current.images[action.index]
+            if (!state.final || !image?.link) return
+            if (!image.path || typeof current.openFile !== 'function') return current.onNotice('image.missing')
+            try {
+              current.openFile(image.path)
+            } catch {
+              current.onNotice('image.missing')
+            }
+          }
           return
         }
         default:
@@ -427,6 +461,7 @@ function WidgetFrame(props: FrameProps): ReactNode {
           onLoad={onLoad}
         />
       ) : null}
+      {!broken && settled && boxes.length > 0 && <LocalImages refs={props.images} boxes={boxes} missing={tr('image.missing')} />}
     </div>
   )
 }
@@ -464,7 +499,7 @@ function clickedInside(frame: HTMLIFrameElement | null): boolean {
  * Send a widget's message straight into its session, as the reader's next
  * message; where the session cannot take it, copy it for the reader.
  */
-function useSender(
+function senderFor(
   sendMessage: MessageSender,
   sessionId: string | undefined,
   setNotice: (notice: { key: CopyKey; text?: string } | undefined) => void,

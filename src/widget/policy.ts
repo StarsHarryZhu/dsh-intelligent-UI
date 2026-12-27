@@ -33,6 +33,10 @@ export const LIMITS = {
   maxErrorChars: 600,
   /** Characters of one link a widget opens. */
   maxLinkChars: 2048,
+  /** Distinct local image paths and visible image boxes per card. */
+  maxLocalImages: 16,
+  /** Maximum absolute coordinate or side of an image box in CSS pixels. */
+  maxImageExtent: 8192,
   /** Smallest and largest frame height, in CSS pixels. */
   minHeight: 24,
   maxHeight: 4000,

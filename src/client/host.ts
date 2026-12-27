@@ -46,6 +46,9 @@ export type Translate = (key: string, params?: Record<string, unknown>) => strin
 export interface SessionKit {
   sessionId?: string
   t?: Translate
+  /** Supplied on Chat nodes. A standalone tool row may have neither. */
+  cwd?: string
+  openFile?(path: string): void
 }
 
 /** Props of the keyed `tool.call.toolview` cell. */

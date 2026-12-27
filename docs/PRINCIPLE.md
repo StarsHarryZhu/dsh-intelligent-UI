@@ -51,6 +51,7 @@ The model's code never runs in the page. It exists only inside one kind of frame
 - The page trusts nothing the frame sends. Every message is checked against its shape and the limits; a message to send or a link to open goes out only when the reader has just clicked inside that frame, at most once a second; a link must be http or https; kept values are bounded JSON the page stores without reading.
 - The reader's input inside a frame never reaches the page, yet the chat tells the reader's scrolling from its own by that input. So the frame names a wheel, a touch, or a scrolling key, and the page repeats it on the frame element as an event that does not bubble and scrolls nothing; otherwise the chat, while it keeps a reading anchor, would undo every scroll started over a widget.
 - A frame that loads a second time has navigated away from its document, and is removed.
+- Local images use Chat's authenticated file route in the parent page. Only literal raster image paths in the settled HTML can supply a file. The frame reserves each image's space and sends an index and a bounded rectangle. The page displays the image in that space and clips it to the widget. The frame gets no pixels, resolved paths, file URLs or load results. Clicking a local image link can request the host's file preview by index under the same click and rate checks as web links.
 - The page's own code never writes markup: no `innerHTML`, no `dangerouslySetInnerHTML`. Only the runtime inside the frame parses HTML.
 
 `tests/isolation.test.ts` holds the page code to these rules mechanically.
@@ -101,4 +102,4 @@ The model's code never runs in the page. It exists only inside one kind of frame
 
 ## Not verified
 
-The rewrite is proven by the unit suite (jsdom with real React, the frame runtime read back out of the built bundle) and by headless Chrome on the built bundle: every widget the skill teaches ran with no error in both themes, shipped libraries loaded with the network refused, and a frame that navigated or sent without a click was stopped (`VERIFY.md`, Part 1). A live model has written a widget for this engine on the macOS desktop app (2026-11-17): it drew, its shipped library loaded offline, and its button sent the next message. The rest of Part 1 and the other two hosts are still open.
+The RC1 web run used a mock model. Both desktop apps and a complete run with a live model remain unverified on RC1. See [recorded runs](VERIFY.md#recorded-runs) for the checks completed on each build.

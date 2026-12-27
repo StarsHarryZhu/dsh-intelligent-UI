@@ -16,7 +16,7 @@
 
 import { CARD_NODE_KIND, UI_TOOL_NAME } from '../widget/identity.ts'
 import { LIMITS } from '../widget/policy.ts'
-import { asRecord, isOwnMeta } from './read.ts'
+import { asRecord, idOf, isOwnMeta, resultCallId } from './read.ts'
 
 /**
  * How far after its call a card stands. Streamed rows take fractions of the
@@ -85,17 +85,6 @@ interface CardNode {
   readonly visibility: 'visible' | 'hidden'
   readonly groupTree: 'turn'
   readonly data: CardNodeData
-}
-
-/** A call id as the host writes it. */
-function idOf(value: unknown): string | undefined {
-  return typeof value === 'string' && value !== '' ? value : typeof value === 'number' ? String(value) : undefined
-}
-
-/** The call id a recorded result answers. */
-function resultCallId(data: unknown): string | undefined {
-  const message = asRecord(asRecord(data).message)
-  return idOf(asRecord(message.source).callId) ?? idOf(message.toolCallId)
 }
 
 /** Arguments recorded as text or, from some providers, as an object. */

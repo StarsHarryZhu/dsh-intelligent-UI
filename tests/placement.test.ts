@@ -63,6 +63,21 @@ describe('a card placed in the answer', () => {
     expect(slot.hasAttribute('data-text-interaction-exclude')).toBe(true)
   })
 
+  it.each(['user', 'steering', 'command-input', 'question-reply', 'context', 'turn-trigger'])(
+    'leaves blocks in a %s row untouched even when they name an earlier card',
+    (kind) => {
+      const card = row(2)
+      const answer = row(2, block('call-7'))
+      const input = row(3, block('call-7'))
+      input.setAttribute('data-chat-flow-kind', kind)
+      chat(card, answer, input)
+      const { reports, stop } = watch(['call-7'], card)
+      expect(reports.at(-1)?.previousElementSibling).toBe(answer.querySelector('.md-code-block'))
+      expect(input.querySelector(`[${PLACED_MARK}]`)).toBeNull()
+      stop()
+    },
+  )
+
   it('moves to a later answer that names it again, but never reads the reader\'s own messages', () => {
     const card = row(2)
     const answer = row(2, block('call-7'))

@@ -18,7 +18,7 @@
  * @module dsh-intelligent-ui/frame/tex
  */
 
-import { findMath } from '../widget/tex.ts'
+import { findMath, TEX_SCRIPT, TEX_STYLE } from '../widget/tex.ts'
 
 /** The part of KaTeX this file uses. */
 interface TexEngine {
@@ -33,15 +33,9 @@ export interface Typesetter {
   flush(): void
 }
 
-/** Where the shipped KaTeX is, once the page has sent it. */
-export interface TexFiles {
-  script(): string | undefined
-  style(): string | undefined
-}
-
 /** The class and attribute of a typeset formula. */
-export const TEX_CLASS = 'dsh-tex'
-export const TEX_SOURCE = 'data-tex'
+const TEX_CLASS = 'dsh-tex'
+const TEX_SOURCE = 'data-tex'
 
 /** Elements whose text is not prose. */
 const LEFT_ALONE = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'SELECT', 'OPTION', 'OPTGROUP', 'CODE', 'PRE', 'KBD', 'SAMP', 'NOSCRIPT', 'TEMPLATE', 'TITLE'])
@@ -56,10 +50,10 @@ const OPTIONS = { throwOnError: true, strict: 'ignore', trust: false, output: 'h
  * Start the typesetter of one frame.
  * @param win - the frame's window.
  * @param doc - the frame's document.
- * @param files - the shipped KaTeX's `blob:` addresses, when the page sent them.
+ * @param shipped - the `blob:` address of a shipped file, once the page has sent it.
  * @returns the typesetter.
  */
-export function createTypesetter(win: Window & typeof globalThis, doc: Document, files: TexFiles): Typesetter {
+export function createTypesetter(win: Window & typeof globalThis, doc: Document, shipped: (url: string) => string | undefined): Typesetter {
   let observer: MutationObserver | undefined
   let loading: Promise<TexEngine | undefined> | undefined
   let styled = false
@@ -70,7 +64,7 @@ export function createTypesetter(win: Window & typeof globalThis, doc: Document,
     return typeof katex?.render === 'function' ? katex as TexEngine : undefined
   }
   const style = (): void => {
-    const address = files.style()
+    const address = shipped(TEX_STYLE)
     if (styled || address === undefined) return
     styled = true
     const link = doc.createElement('link')
@@ -84,7 +78,7 @@ export function createTypesetter(win: Window & typeof globalThis, doc: Document,
     const ready = engine()
     if (ready !== undefined) return Promise.resolve(ready)
     loading ??= new Promise<TexEngine | undefined>((resolve) => {
-      const address = files.script()
+      const address = shipped(TEX_SCRIPT)
       if (address === undefined) {
         resolve(undefined)
         return

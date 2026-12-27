@@ -45,11 +45,24 @@ export type ToFrame = {
     controls?: Record<string, Json>;
     /** What the reader has already answered, to show as chosen and locked. */
     answered?: Answered;
+    /** The line of the source each script's text starts on, in document order, so an error names the widget's own line. */
+    lines?: number[];
+    /** Literal local image references already in html, never resolved paths. */
+    images?: string[];
 } | {
     channel: typeof CHANNEL;
     t: 'libs';
     files: ShippedText[];
 };
+/** A place in the frame for the page to display one image. */
+export interface ImageBox {
+    index: number;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    cover: boolean;
+}
 /** What the frame sends the page. */
 export type FromFrame = {
     channel: typeof CHANNEL;
@@ -63,6 +76,14 @@ export type FromFrame = {
     channel: typeof CHANNEL;
     t: 'open';
     url: string;
+} | {
+    channel: typeof CHANNEL;
+    t: 'images';
+    boxes: ImageBox[];
+} | {
+    channel: typeof CHANNEL;
+    t: 'preview';
+    index: number;
 } | {
     channel: typeof CHANNEL;
     t: 'state';
@@ -127,5 +148,15 @@ export type ScrollInput = 'wheel' | 'touch' | 'key';
 export declare const SCROLL_KEYS: ReadonlySet<string>;
 /** Least time between two scroll inputs a frame reports, in milliseconds. */
 export declare const SCROLL_INTERVAL_MS = 50;
+/**
+ * The `:root` declarations of a theme's variables, as the frame's document and
+ * its runtime both write them: a name that is not a custom property, or a value
+ * that could end the rule, is left out.
+ * @param vars - the variables by name, as the page read them.
+ * @returns the declarations, joined with semicolons.
+ */
+export declare function themeDeclarations(vars: unknown): string;
+/** A language tag a frame's document may carry. */
+export declare const LANGUAGE_TAG: RegExp;
 /** A message of either direction without its channel mark, as a sender writes it. */
 export type Unmarked<M> = M extends unknown ? Omit<M, 'channel'> : never;

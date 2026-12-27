@@ -12,7 +12,7 @@
  * @module dsh-intelligent-ui/client/edits
  */
 
-import type { Json } from '../widget/messages.ts'
+import { type Answered, type Json, readAnswered } from '../widget/messages.ts'
 
 /** What the store remembers for one card. */
 export interface CardMemory {
@@ -20,8 +20,8 @@ export interface CardMemory {
   state?: Json
   /** Control values by element id. */
   controls?: Readonly<Record<string, Json>>
-  /** The choices the reader sent, which the frame shows locked; the page keeps it as the frame sent it. */
-  answered?: Json
+  /** The choices the reader sent, which the frame shows locked. */
+  answered?: Answered
   /** The frame's last height, so a reload draws it at its size at once. */
   height?: number
   /** Call id of a later card that revises this one. */
@@ -171,10 +171,11 @@ function readIndex(storage: StorageLike): string[] {
  */
 export function readMemory(value: unknown): CardMemory | undefined {
   if (!isRecord(value)) return undefined
+  const answered = readAnswered(value.answered)
   return {
     ...(value.state === undefined ? {} : { state: value.state as Json }),
     ...(isRecord(value.controls) ? { controls: value.controls as Record<string, Json> } : {}),
-    ...(isRecord(value.answered) ? { answered: value.answered as Json } : {}),
+    ...(answered === undefined ? {} : { answered }),
     ...(typeof value.height === 'number' && Number.isFinite(value.height) ? { height: value.height } : {}),
     ...(typeof value.revisedBy === 'string' ? { revisedBy: value.revisedBy } : {}),
   }

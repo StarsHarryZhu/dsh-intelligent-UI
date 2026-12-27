@@ -24,6 +24,26 @@ describe('messages from a frame are untrusted', () => {
     for (const h of ['300', Number.NaN, Number.POSITIVE_INFINITY, null]) expect(readFrameMessage(from({ t: 'height', h })), String(h)).toBeUndefined()
   })
 
+  it('accepts bounded image placements and preview indices without a file request', () => {
+    const index = LIMITS.maxLocalImages - 1
+    const extent = LIMITS.maxImageExtent
+    const box = { index, x: -extent, y: 0, width: extent, height: 1, cover: true }
+    const boxes = Array(LIMITS.maxLocalImages).fill(box)
+    const read = (boxes: unknown) => readFrameMessage(from({ t: 'images', boxes }))
+    expect(read(boxes)).toEqual({ kind: 'images', boxes })
+    expect(read([{ ...box, path: '/private.png' }])).toEqual({ kind: 'images', boxes: [box] })
+    expect(read([])).toEqual({ kind: 'images', boxes: [] })
+    expect(readFrameMessage(from({ t: 'preview', index }))).toEqual({ kind: 'preview', index })
+    for (const bad of [-1, index + 1, 0.5, NaN, '1', undefined]) {
+      expect(readFrameMessage(from({ t: 'preview', index: bad, path: '/etc/private.png' }))).toBeUndefined()
+      expect(read([{ ...box, index: bad }])).toBeUndefined()
+    }
+    for (const bad of [null, {}, [null], Array(1), [...boxes, box]]) expect(read(bad)).toBeUndefined()
+    for (const bad of [{ width: 0 }, { height: -1 }, { x: -extent - 1 }, { y: Infinity }, { width: '1px' }, { cover: 'yes' }]) {
+      expect(read([{ ...box, ...bad }])).toBeUndefined()
+    }
+  })
+
   it('takes a message to send only as bounded text', () => {
     expect(readFrameMessage(from({ t: 'send', text: '  Explain step 2  ' }))).toEqual({ kind: 'send', text: 'Explain step 2' })
     expect(readFrameMessage(from({ t: 'send', text: 'x'.repeat(LIMITS.maxPromptChars) }))).toMatchObject({ kind: 'send' })

@@ -18,7 +18,7 @@ stores.
 Everything a widget shows comes from `tool/result.meta`, or, while the call
 streams, from its arguments. The page never inserts the model's markup or runs
 its code: both exist only inside the frame. The half reads no other session data
-and makes no request of its own; the one thing it keeps beyond the page is what
+and uses Chat's authenticated file route only to display local images; the one thing it keeps beyond the page is what
 each widget stores, in this browser's local storage.
 
 ## 2. Constraints
@@ -91,6 +91,14 @@ with the frame focused), at most once every `SEND_INTERVAL_MS`; otherwise the
 widget gets a notice that it was stopped. A frame that fires `load` a second time
 has left its document, and is removed with a note.
 
+**Only the page loads local images.** `images.tsx` reads literal image paths
+from the card. The frame receives only names already present in its source
+and can report indexed boxes or ask to preview an indexed link. Each action
+is limited to that use of the destination in the settled source. The page
+keeps the working directory, authenticated image URLs and load results to
+itself. Previews use the node's `openFile` under the same click and rate
+checks as external links.
+
 **A widget the answer names stands there.** The model may write a ```widget
 block whose only line is a card id; `placement.ts` reads the host's code blocks
 outside the reader's messages and injected context, lets `planPlacement` decide which block each
@@ -148,7 +156,9 @@ never stays in the reply.
 **Read defensively.** Persisted meta comes from a possibly different build: every
 field is guarded and every guard has a fallback (`read.ts`). Meta of API version
 2 runs; a card of version 1, or one without a version, is from the DIL era and
-shows the text version it carried; anything else shows nothing.
+shows the text version it carried; anything else shows nothing. The reply card
+and the tool row read a call the same way (`callView`, `memoryKey`), and both
+Definitions read a result's call id the same way (`resultCallId`).
 
 **Libraries load lazily, and only this package's.** `chunks.ts` takes the host
 loader's `require.async` from the bundle wrapper, which serves only this
@@ -161,9 +171,9 @@ theme tokens for every colour, radius, and font, and layout spacing in whole
 steps of 4px. The stylesheet styles only the chrome around a widget: inside the
 frame, `src/frame/base.css` applies.
 
-**One bundle, three platforms, no platform branches.** This bundle serves the web
-UI and both desktop apps of 0.3.0; add no platform-specific code
-here and let nothing branch on the operating system.
+**One bundle, three platforms, no platform branches.** The web UI and both
+desktop apps load the same bundle on all supported Harness versions. Keep
+platform-specific code and operating system checks out of the client.
 
 **No harness client package.** Host controls are matched by copying their look
 into `styles.css`; requiring any `@deepseek-ai/dsh-client-*` package is
@@ -187,10 +197,12 @@ forbidden.
   sending, links, errors, kept values, and the replaced and earlier-version views.
 - `document.ts` — the frame's fixed document: policy, theme, base styles, runtime.
 - `bridge.ts` — the check on every message a frame sends.
+- `images.tsx` — local image references, their file-display URLs and their clipped slots.
 - `theme.ts` — the chat's theme read as the frame's variables, and its watcher.
 - `libraries.ts` — loading the shipped libraries a widget names.
 - `chunks.ts` — the host's lazy loader, as the bundle wrapper hands it over.
-- `read.ts` — defensive reading of persisted meta and slot props.
+- `read.ts` — defensive reading of persisted meta, call ids, and what a call
+  shows.
 - `edits.ts` — what each widget keeps, written through to local storage.
 - `clipboard.ts` — the page clipboard, where a message goes when the session cannot take it.
 - `locales.ts` — the chrome's Chinese and English copy and the translator.
@@ -202,6 +214,8 @@ forbidden.
 
 **Done.**
 
+- The placement watcher skips the host's `command-input` and `question-reply`
+  rows along with other reader messages (`tests/placement.test.ts`).
 - KaTeX for every widget that may show a formula, 2026-12-14
   (`tests/client.test.tsx`).
 - `apply(ctx)` registers the row, the card node renderer and its Definition, the
@@ -229,6 +243,11 @@ forbidden.
   every widget the skill teaches runs with no error in both themes, shipped
   libraries load with the network refused, and a frame that navigates or sends
   without a click is stopped.
+
+- Refactor, 2026-12-15: the reply card and the tool row share `callView`,
+  `memoryKey`, and `stageOf`; both Definitions share `resultCallId`; a card's
+  kept answers are typed and read with `readAnswered`; the final render tells
+  the frame each script's line, so the frame carries no HTML scanner.
 
 **Not done.**
 

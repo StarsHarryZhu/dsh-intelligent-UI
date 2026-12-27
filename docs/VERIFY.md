@@ -2,7 +2,7 @@
 
 The unit suite proves the host check, the tool, the frame runtime in jsdom, and the browser half in jsdom with real React. It cannot prove what a reader sees in the running harness, because that needs the harness serving this bundle and a model writing widgets. This checklist closes that gap in three parts: the web UI, the desktop apps (macOS and Windows), and what only Windows can show. Work each part top to bottom; a later step assumes the earlier ones passed.
 
-The plugin requires DeepSeek Harness 0.3.0, its prereleases included (`engines.dsh` `>=0.3.0-0 <0.3.1-0`), and supports three hosts: the web UI, the macOS desktop app, and the Windows desktop app. All three parts are required. Only the macOS desktop app has run the sandboxed engine live, on 2026-11-17; see "Recorded runs".
+The plugin supports DeepSeek Harness 0.4.0-rc.1 through 0.4.0 (`engines.dsh` is `>=0.4.0-rc.1 <0.4.1-0`). Use a checkout in that range for step 0. The RC1 web run used a mock model. Both desktop apps and a live model still need RC1 runs.
 
 The prompts below cost a few model calls. Run them in a new session whose title marks it as a test, and keep it afterwards as a record. Automation that types into the composer may drop Chinese text; write the prompt in English and add "Reply in Chinese" where the step needs Chinese.
 
@@ -143,6 +143,14 @@ Send, as one message:
 
 Pass: the widget reads `no parent, no storage, no fetch`; the timer's message is not sent and the widget says a message was stopped; pressing Leave removes the widget with the note that it tried to leave its frame. The host check warned about the storage habit in the result.
 
+### 12a. Inline local image and preview
+
+Open a session rooted at this plugin's checkout and send the following prompt.
+
+> Call ui_render with exactly this source and then place its card in the answer. `<a href="./assets/loan.png"><img src="./assets/loan.png" alt="Loan estimate" width="320" height="180"></a>`
+
+The image should appear where the card stands. Click it and check that the host opens the original image in its preview. Reload and verify that the inline image returns. In the page's developer tools the image request goes to the host's `api/file` route. Inside the frame the placeholder has no `src`. The sandbox and content policy from step 12 still apply.
+
 ## 13. A library the plugin does not ship
 
 Send:
@@ -167,13 +175,13 @@ Pass: no output.
 
 ## 16. Removing it changes nothing else
 
-Disable the plugin in Settings → Plugins and restart DSH web. Open the sessions of steps 3 to 14.
+Disable the plugin in sidebar → Plugins and restart DSH web. Open the sessions of steps 3 to 14.
 
 Pass: every session opens; the calls show as ordinary tool rows with no widget; no session line holds a plugin-owned event type (`grep -c '"type":"dsh-intelligent-ui' <session file>` reads 0 after decompressing it with `zstd -dc`). Re-enable the plugin and restart: the widgets come back with what the reader set.
 
 ## 17. The skill is a part of the plugin
 
-Pass: Settings → Plugins lists two rows, 渐进式交互 and 渐进式交互 · 技能 (Intelligent UI and Intelligent UI · Skill), both running; typing `/` lists `dsh-intelligent-ui` among the skills. Switching the skill row off removes it from `/` without a restart while widgets keep drawing.
+Pass: sidebar → Plugins lists two rows, 渐进式交互 and 渐进式交互 · 技能 (Intelligent UI and Intelligent UI · Skill), both running; typing `/` lists `dsh-intelligent-ui` among the skills. Switching the skill row off removes it from `/` without a restart while widgets keep drawing.
 
 # Part 2 — Desktop apps (macOS and Windows)
 
@@ -181,15 +189,15 @@ The desktop apps wrap the same web client and load the same `dsh.client` declara
 
 ## D1. Install into the desktop profile
 
-The desktop app keeps its own profile, `~/.dsh/profiles/desktop` (on Windows `%USERPROFILE%\.dsh\profiles\desktop`), so a plugin installed for the web UI is not installed there. Install it from the app itself, on either platform: Settings → Plugins → 添加插件 / Add plugin, with the GitHub URL `https://github.com/StarsHarryZhu/dsh-intelligent-UI`. On Windows, `git` must be on `PATH`. Recent apps manage the desktop profile themselves and refuse changes from the command line.
+The desktop app keeps its own profile, `~/.dsh/profiles/desktop` (on Windows `%USERPROFILE%\.dsh\profiles\desktop`), so a plugin installed for the web UI is not installed there. Install it from the app itself, on either platform: sidebar → Plugins → 添加插件 / Add plugin, with the GitHub URL `https://github.com/StarsHarryZhu/dsh-intelligent-UI`. On Windows, `git` must be on `PATH`. Recent apps manage the desktop profile themselves and refuse changes from the command line.
 
-Pass: the install reports success with no compatibility error (a host outside 0.3.0 is refused, which is expected). Restart the app, then open an existing conversation and confirm it still loads before going on.
+Pass: installation on a supported build succeeds without a compatibility warning or version exemption. Restart the app, then open an existing conversation and confirm it still loads before going on.
 
 ## D2. The plugin is live
 
 Open the app's developer tools and run the two console expressions of step 2.
 
-Pass: `true`, then `1`, and Settings → Plugins lists both rows of step 17.
+Pass: `true`, then `1`, and sidebar → Plugins lists both rows of step 17.
 
 ## D3. The standard transcript view
 
@@ -241,6 +249,7 @@ Pass: the linker creates directory junctions without asking for administrator ri
 
 # Recorded runs
 
+- 2026-12-27, DeepSeek Harness 0.4.0-rc.1 web UI, Node 24.22.3, isolated profile on macOS, packed plugin, headless Chrome and a mock model. The host compatibility check accepted RC1 and rejected 0.3.0, 0.4.0-rc.0 and 0.4.1 prereleases. The tool and skill registered. A streamed widget moved to the answer's block and typeset a formula. A relative image with a Chinese name and an escaped space aligned with its placeholder. A second image using an absolute path appeared at the default size and hid again. A slider changed the calculated result, a follow-up reached the session with the composer draft intact, and reload restored the image and slider. Clicking the image opened the original in the host preview. This exercised parts of steps 0–2, 4–6, 10, 12a and 17. The remaining checks, live model generation and both desktop apps were outside this run.
 - 2026-11-22, live on the macOS desktop app (0.2.2-rc.3, DeepSeek-V4.1-Flash at Max), `link:` to this checkout, a new standard-mode session, the second prompt of step 4. The model loaded the skill, called `ui_render` seven times (three widgets and four redraws with `revises`), then wrote the answer with three ```widget blocks, each right after the paragraph on its format and each naming the latest card. In the window, all three widgets stood inside the answer at their blocks, the blocks were not shown, the seven card rows at the calls were empty (0 px, no gap), and each frame loaded with its own height (311–344 px) when scrolled near. Cards of earlier answers in another session, which have no blocks, still stood at their calls. Not yet run: the reload, the prompt without a placement request, the screenshot, and the plugin switched off.
 - 2026-11-17, live on the macOS desktop app (0.2.2-rc.1), the plugin installed by `link:` from this checkout, in the standard view. A model wrote a compound-interest widget with three sliders, a Chart.js line chart, a `dsh.state` pin button, and a `data-prompt` button; the host check passed, the result named the shipped Chart.js copy, the widget drew in the reply, and the prompt button sent its text as the reader's next message (step 6). The sliders and the pin button were not separately reported; steps 4, 5, and 7 to 13 have no live pass.
 - 2026-11-17, the built bundle in headless Chrome (playwright-core with the system Chrome), on a static page that loads the host's built stylesheets and draws each widget through the plugin's registered card node renderer, after each source passed the built tool; no running harness and no model. Steps 4 to 13 have **not** run live yet; this run covered their mechanics.
@@ -254,4 +263,4 @@ Pass: the linker creates directory junctions without asking for administrator ri
 
 # Not verified
 
-Steps 5 and 7 to 14 have no full live pass, and step 4's first prompt has none: streaming, the form, runtime errors, reload, and themes were exercised only in headless Chrome. Step 4's second prompt passed live on 2026-11-22, including four `revises` redraws. The web UI and the Windows desktop app have not loaded this build, and W4 has never passed. Whether a widget that loops forever freezes only its frame or the whole page has not been tried in the web UI or either desktop app.
+The RC1 web UI still needs a complete run with a real model, including forms, error handling, themes, removal and reactivation. Neither desktop app has run this build. W4 has never passed. Whether a widget that loops forever freezes only its frame or the whole page has not been tried in the web UI or either desktop app.

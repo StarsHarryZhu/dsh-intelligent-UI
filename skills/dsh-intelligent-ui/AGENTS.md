@@ -54,7 +54,7 @@ them on every platform.
 
 - `AGENTS.md` — this file: what the skill is for and the rules it keeps.
 - `SKILL.md` — the skill: when a widget is the right answer, where it stands and
-  what to say, designing one, writing the code, sending and questions, revising,
+  what to say, designing one, writing the code, linking local images, sending and questions, revising,
   what to do when something fails, and the reference list.
 - `interactive.md` — controls with live output, choices and tabs, animation the
   reader steps through, dragging, canvas, and keeping state and following the

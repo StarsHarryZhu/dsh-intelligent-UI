@@ -6,10 +6,10 @@ Interactive widgets in DeepSeek Harness chats, the way Claude and ChatGPT draw t
 
 | | |
 |---|---|
-| Requires | DeepSeek Harness **0.3.0**, its prereleases included (below 0.3.1) |
+| Requires | DeepSeek Harness **0.4.0-rc.1 through 0.4.0** |
 | Platforms | Web UI, macOS desktop app, and Windows desktop app — one bundle, because both desktop apps load the same web client |
-| Verified | This engine: the unit suite, headless Chrome on the built bundle, and two live runs on the macOS desktop app — a model-written widget drew with its shipped Chart.js offline and its button sent the next message; later, three widgets stood inside the answer at their blocks and four redraws replaced earlier cards. Web UI and Windows live runs are pending (`docs/VERIFY.md`) |
-| Install | Settings → Plugins → Add plugin → `https://github.com/StarsHarryZhu/dsh-intelligent-UI` (needs `git` on `PATH`), then restart the harness and reload the page |
+| Verified | On 0.4.0-rc.1, the web UI passed checks for streaming, placement, local images and previews, math, slider changes, follow-up messages, draft preservation and reload in headless Chrome with a mock model. Both desktop apps still need an RC1 run. See [recorded runs](docs/VERIFY.md#recorded-runs). |
+| Install | In the sidebar, open Plugins → Add plugin and enter `https://github.com/StarsHarryZhu/dsh-intelligent-UI` (requires `git` on `PATH`). Restart Harness and reload the page. |
 
 ## What it draws
 
@@ -53,6 +53,22 @@ A flowchart laid out by Mermaid, in the chat's colours.
 - A button with `data-prompt`, a form with `data-send`, or `sendPrompt()` in a script sends your next message to the chat, only when you clicked; whatever you are typing in the input box stays as it is.
 - Uninstalling leaves every session opening as before; earlier calls show as ordinary tool rows.
 
+## Local images
+
+Ask the model to show `assets/loan.png` in a widget and open a larger preview when clicked. It can use this HTML in `ui_render`.
+
+```html
+<a href="./assets/loan.png">
+  <img src="./assets/loan.png" alt="Loan calculator" width="480" height="270">
+</a>
+```
+
+Use the `<img>` alone for an inline image or `<a href="./assets/loan.png">View original</a>` for a text link.
+
+Paths can be relative to the session's project directory or absolute on the machine running Harness. Each widget can reference up to 16 PNG, JPEG, WebP, GIF, BMP or AVIF files. Write the paths directly in the HTML. Avoid `..` and network shares.
+
+The session saves the path in the widget source. Harness loads the image for display and widget scripts cannot read the pixels. A missing or inaccessible file leaves a note in its place.
+
 ## Libraries
 
 Fifteen libraries ship with the plugin. A widget names them by their usual CDN address, and the plugin loads its own copy instead, so they work offline and nothing is fetched from a CDN. Each is downloaded only when a widget uses it.
@@ -94,7 +110,7 @@ Earlier versions drew cards from a declarative language. Those cards now show th
 ## Development
 
 ```sh
-node scripts/link-dev.mjs   # link the toolchain from the sibling harness checkout
+node scripts/link-dev.mjs   # link the toolchain from a sibling checkout of a supported Harness version
 node scripts/vendor.mjs     # download and check the pinned libraries
 node build.js               # type-check, build, and self-check the bundle
 node node_modules/vitest/vitest.mjs run

@@ -20,6 +20,7 @@
     "rootDir": "src",
     "outDir": ".frame-build",
     "declaration": false,
+    "removeComments": true,
     "sourceMap": false
   },
   "include": [

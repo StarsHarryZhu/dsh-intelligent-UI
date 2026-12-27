@@ -8,6 +8,7 @@
  * @module dsh-intelligent-ui/client/document
  */
 
+import { LANGUAGE_TAG, themeDeclarations } from '../widget/messages.ts'
 import type { FrameTheme } from './theme.ts'
 
 /** The fixed parts of a frame's document. */
@@ -43,18 +44,14 @@ function inScript(text: string): string {
  * @returns the `srcdoc` text.
  */
 export function frameDocument(parts: FrameParts, theme: FrameTheme): string {
-  const declarations = Object.entries(theme.vars)
-    .filter(([name, value]) => /^--[\w-]+$/u.test(name) && !/[;{}<>]/u.test(value))
-    .map(([name, value]) => `${name}:${value}`)
-    .join(';')
-  const lang = /^[A-Za-z]{2,3}(?:-\w{2,8})*$/u.test(theme.lang) ? ` lang="${theme.lang}"` : ''
+  const lang = LANGUAGE_TAG.test(theme.lang) ? ` lang="${theme.lang}"` : ''
   const mode = theme.dark ? 'dark' : 'light'
   return [
     `<!doctype html><html${lang} data-theme="${mode}" style="color-scheme:${mode}"><head><meta charset="utf-8">`,
     `<meta http-equiv="Content-Security-Policy" content="${attribute(parts.policy)}">`,
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<style>${parts.css.replace(/<\/style/giu, '<\\/style')}</style>`,
-    `<style id="dsh-theme">:root{${declarations}}</style>`,
+    `<style id="dsh-theme">:root{${themeDeclarations(theme.vars)}}</style>`,
     `<script>${inScript(parts.runtime)}</script>`,
     '</head><body></body></html>',
   ].join('')

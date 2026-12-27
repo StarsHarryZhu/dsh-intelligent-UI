@@ -12,7 +12,9 @@
 /* A widget in the reply: the flow's own gap, plus a little air. */
 .dsh-iui-reply { display: flex; flex-direction: column; min-width: 0; margin: 4px 0; }
 .dsh-iui-widget { display: flex; flex-direction: column; gap: 4px; min-width: 0; width: 100%; }
-.dsh-iui-frame-holder { min-width: 0; width: 100%; }
+.dsh-iui-frame-holder { position: relative; overflow: clip; min-width: 0; width: 100%; }
+.dsh-iui-image { position: absolute; display: flex; align-items: center; justify-content: center; overflow: hidden; pointer-events: none; }
+.dsh-iui-image img { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; }
 /* A widget the answer names in a ```widget block stands right after the block, which is not shown. */
 .md-code-block[data-dsh-iui-placed] { display: none !important; }
 .dsh-iui-placed { display: block; min-width: 0; width: 100%; }

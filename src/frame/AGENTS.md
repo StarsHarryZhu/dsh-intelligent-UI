@@ -12,11 +12,13 @@ and runs the scripts in document order, the way a page load would. It gives the
 widget its helpers — `sendPrompt`, `openLink`, `dsh.state`, `dsh.math`,
 `dsh.theme` and the `dsh:theme` event — and the two markers that need no script,
 `data-prompt` on a button and `data-send` on a form. It reports the frame's
-height and the widget's errors. `reserve.ts` keeps room for what the widget
-changes, so its layout holds still; `answers.ts` locks a choice once it has
-sent the reader's answer; `tex.ts` typesets the LaTeX in the widget's text. `base.css` makes bare HTML look like the host
-and gives the model a small vocabulary of variables and classes; `math.ts` is
-the numeric library behind `dsh.math`.
+height and the widget's errors. `shipped.ts` loads the shipped libraries in
+place of their addresses; `reserve.ts` keeps room for what the widget changes
+and holds a dragged slider still, so the layout holds still; `answers.ts` sends
+forms and locks a choice once it has sent the reader's answer; `tex.ts`
+typesets the LaTeX in the widget's text. `base.css` makes bare HTML look like
+the host and gives the model a small vocabulary of variables and classes;
+`math.ts` is the numeric library behind `dsh.math`.
 
 ## 2. Constraints
 
@@ -32,6 +34,12 @@ the frame's document as text. It never touches the page: no `parent` or `top`
 access beyond `postMessage`, no storage (the frame has none), and it is the only
 code allowed to use `innerHTML`-style parsing, through a `<template>`.
 
+**Small, because every frame carries it.** The runtime is written into the
+document of every widget on the page, so the build compiles this folder without
+comments (`removeComments` in `tsconfig.frame.json`), and it takes from
+`src/widget/` only what it uses: the line each script starts on comes from the
+page with the final render (`lines`), so the HTML scanner stays out of it.
+
 **Streaming shows, it never runs.** A render not marked final is morphed into
 the body with every `on*` attribute removed and no script executed, so a
 half-written handler or script cannot fire. Resource errors are ignored until
@@ -45,12 +53,18 @@ without `async` keeps document order, and an external classic script is awaited
 before the next one. Then `DOMContentLoaded` and `load` fire, with
 `document.readyState` moving through `interactive` and `complete`.
 
-**Shipped libraries stand in for their addresses.** The runtime turns each
+**Shipped libraries stand in for their addresses.** `shipped.ts` turns each
 shipped file into a `blob:` address, rewrites `script.src`, `link.href`, and
 `setAttribute` for the addresses the widget wrote, and installs an import map
 that merges the widget's own maps with the shipped modules, their bare-name
 aliases (`three`), and exact entries under the widget's prefix keys
 (`three/addons/`).
+
+**Local images reserve their place.** Before a fragment joins the document,
+`images.ts` removes the local sources named in the render. Once settled, it
+reports their boxes with the height pass. Clicking a local image link reports
+its index. The page decides whether to display or preview it. The frame never
+learns the loaded image's dimensions or bytes.
 
 **Kept values are small JSON.** A control with an id and a kept type is saved by
 id unless `data-keep="false"` is on it or around it; passwords, files, hidden
@@ -112,7 +126,7 @@ them again, quietly. A choice that sends nothing never locks.
 **A dragged slider holds still.** From a primary `pointerdown` on an enabled
 range input until `pointerup`, `pointercancel`, or the frame's own `blur`, the
 slider keeps the width, height, and place along its longer side that it had when
-the drag began: the runtime sets those inline as `!important` with
+the drag began: `reserve.ts` sets those inline as `!important` with
 `flex: 0 0 auto`, and moves it back with the `translate` property after each
 `input` and each frame. Otherwise text or a chart redrawn beside it moves it
 under the pointer, the browser reads the pointer against the new place, and the
@@ -123,7 +137,9 @@ value jumps. On release the slider's own inline values come back exactly.
 in document order: each named, enabled field gives its trimmed value, a checked
 box or radio its value or its label, a select its chosen options; submit,
 button, reset, image, file, and password fields are never sent. The message is
-the form's `data-send` text followed by one `name: value` line per field.
+the form's `data-send` text, then `Label: value` for each field, joined with a
+middle dot; the label is `data-label`, a group's legend, the field's own label,
+or its name.
 
 **Styling is the host's, in variables.** `base.css` maps the page's theme into
 short variables (`--text-primary`, `--surface-1`, `--border`, `--accent`,
@@ -144,12 +160,16 @@ could be computed rather than show a wrong one.
 - `AGENTS.md` — this file: what runs inside a frame and what it may assume.
 - `main.ts` — the entry: starts the runtime in the frame's window.
 - `runtime.ts` — the runtime: messages, streaming morph, script activation,
-  shipped libraries, helpers, kept values, forms, held sliders, height, the
-  reader's scroll inputs, and errors.
+  helpers, kept values, prompts and links, height, the reader's scroll inputs,
+  and errors.
+- `images.ts` — inert local image placeholders and their layout reports to the page.
+- `shipped.ts` — shipped libraries in the frame: `blob:` addresses, the patched
+  `src` and `href` setters, and the import map.
 - `reserve.ts` — room kept for what changes: the walk through the controls'
-  values, the sizes reserved, and the hold against shrinking.
-- `answers.ts` — choices the reader sent: which controls an answer came from,
-  locking them, and putting a kept record back.
+  values, the sizes reserved, the hold against shrinking, and the dragged
+  slider held still.
+- `answers.ts` — what the reader sends: a form's message, which controls an
+  answer came from, locking them, and putting a kept record back.
 - `tex.ts` — formulas typeset in the widget's text, loading the shipped KaTeX
   when one is found, and text read back as written.
 - `base.css` — the frame's base stylesheet: theme variables, styled elements,
@@ -184,6 +204,16 @@ could be computed rather than show a wrong one.
   alone elements, a form label sent as written); in headless Chrome the shipped
   copy loaded from its `blob:` address with its fonts, typeset inline, display,
   and a slider's formula, and left prices, SVG text, and code as written.
+
+- Refactor, 2026-12-15: the reader asked to tidy the code. Shipped libraries
+  moved to `shipped.ts`, the slider hold into `reserve.ts` (one pinning helper
+  for both), the form message into `answers.ts`; `math.ts` shares one Lanczos
+  sum and one extrapolation tableau between derivatives and limits (642 cases
+  agree with the old code within 1.1e-10 relative). Without comments and the
+  HTML scanner the runtime went from 118,958 to 77,437 bytes. In headless
+  Chrome the old and new runtimes gave the same results for a shipped script,
+  stylesheet, and module by bare name, a formula, an error's line, a sent and
+  locked form, reserved room, and a slider held while text before it grew.
 
 **Not done.**
 

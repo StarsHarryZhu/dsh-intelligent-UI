@@ -174,6 +174,11 @@ describe('once the source is whole', () => {
     expect(errors[0]?.message).toMatch(/missingFunction is not defined/u)
   })
 
+  it('names the widget\'s own line in an error, from the lines the page sends', async () => {
+    const frame = await run('<p>a</p>\n<p>b</p>\n<script>\n\nmissingFunction()\n</script>', { lines: [3] })
+    expect(frame.sent('error')[0]?.message).toMatch(/missingFunction is not defined \(line 5\)/u)
+  })
+
   it('reports at most five errors', async () => {
     const frame = await run(Array.from({ length: 9 }, (_, index) => `<script>fail${index}()</script>`).join('\n'))
     expect(frame.sent('error')).toHaveLength(5)
@@ -252,6 +257,33 @@ seats.addEventListener('input', () => { window.heard.push(seats.value); out.text
 })
 
 describe('what a widget may ask of the page', () => {
+  it('reserves a local image without loading it and reports placement and clicks only by index', async () => {
+    const frame = openFrame()
+    const html = '<a href="plots/a.png"><img src="plots/a.png" style="object-fit:cover" alt="Plot"></a><img src="data:image/gif;base64,AA==">'
+    const images = ['plots/a.png']
+    frame.post({ t: 'render', html, final: false, images })
+    const img = frame.document.images[0]!
+    expect(img.hasAttribute('src')).toBe(false)
+    expect(frame.document.images[1]?.src).toBe('data:image/gif;base64,AA==')
+    let y = 20
+    img.getBoundingClientRect = () => new frame.window.DOMRect(10, y, 150, 80)
+    await frame.settle()
+    expect(frame.sent('images')).toEqual([])
+    frame.post({ t: 'render', html, final: true, images })
+    await frame.settle()
+    expect(frame.sent('images').at(-1)?.boxes).toEqual([{ index: 0, x: 10, y: 20, width: 150, height: 80, cover: true }])
+    img.click()
+    expect(frame.sent('preview')).toEqual([{ channel: CHANNEL, t: 'preview', index: 0 }])
+    expect(frame.sent('open')).toEqual([])
+    y = 40
+    frame.window.dispatchEvent(new frame.window.Event('scroll'))
+    await frame.settle()
+    expect(frame.sent('images').at(-1)?.boxes[0].y).toBe(40)
+    img.remove()
+    await frame.settle()
+    expect(frame.sent('images').at(-1)?.boxes).toEqual([])
+  })
+
   it('asks to send a message from sendPrompt and from a data-prompt element', async () => {
     const frame = await run('<button id="a" data-prompt="  Explain step 2  "><b id="inner">Explain</b></button><button id="b" data-prompt=" ">Empty</button><button id="c">Next</button><script>c.addEventListener("click", () => { sendPrompt("Next question") })</script>')
     ;(frame.document.getElementById('inner') as HTMLElement).click()

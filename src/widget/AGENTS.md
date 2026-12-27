@@ -35,7 +35,10 @@ security change and belongs in the root `AGENTS.md`'s security boundary first.
 **The reader never throws and never builds a tree.** `scan.ts` lexes tags with
 their attributes, the raw text of `script`, `style`, `textarea`, and `title`,
 comments, and text; an unfinished tag at the end, as a streaming source has, is
-reported as unfinished. Every function returns something for any input.
+reported as unfinished. Every function returns something for any input. The
+last split is kept, so the readers called one after another on one source —
+the host's check and summary, the page on each streamed prefix — split it once;
+no caller changes the pieces.
 
 **The library table and the manifest agree.** `libs.ts` maps a code-host address
 to a shipped file by package name, major version (an address without one, or
@@ -54,7 +57,10 @@ browser half feeds it what the page shows.
 sides mark them with `CHANNEL`, and the page reads what a frame sends only
 through `client/bridge.ts`. The one record both sides read, the choices a
 reader sent (`Answered`), is read by `readAnswered` on both, so the page
-stores and the frame restores the same shape.
+stores and the frame restores the same shape. The theme's `:root` declarations
+and the language tag are written by `themeDeclarations` and checked by
+`LANGUAGE_TAG` on both sides, in the frame's first document and on each theme
+message.
 
 **API version.** The persisted meta envelope carries `version: API_VERSION`
 (2). Version 1 was the DIL program, which the browser now shows as its text
@@ -68,9 +74,10 @@ independent of it.
   kind, the Turn data key, the API versions, and the card id pattern.
 - `policy.ts` — the code and font hosts, the frame's sandbox tokens and content
   policy, the address check, and every limit.
-- `messages.ts` — the messages between a frame and the page, both ways, the
-  record of the choices a reader sent and its reader, and the scroll inputs a
-  frame names with their keys and interval.
+- `messages.ts` — the messages between a frame and the page, local image
+  references, boxes and preview indices, the
+  record of the choices a reader sent and its reader, the scroll inputs a frame
+  names with their keys and interval, and the theme's declarations.
 - `libs.ts` — the shipped libraries, reading a code-host address, and matching
   it to a shipped file.
 - `normalize.ts` — cleaning a source into the fragment the frame shows: fences,
@@ -102,6 +109,11 @@ independent of it.
 - The reader handles unfinished tags, raw-text elements, entities, and import
   maps, and finds bare module imports through the widget's import map
   (`tests/scan.test.ts`).
+
+- Refactor, 2026-12-15: `pieces` keeps its last split, so the host's check
+  and summary split a widget once instead of eight times; the final render
+  carries each script's line (`lines`), so the frame needs no scanner; the
+  theme declarations are written in one place for both sides.
 
 **Not done.**
 

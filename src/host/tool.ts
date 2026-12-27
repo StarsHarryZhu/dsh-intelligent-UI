@@ -18,13 +18,11 @@
 
 import { defineTool, type ToolDefinition } from '@deepseek-ai/dsh-tools'
 import { API_VERSION, CARD_ID_PATTERN, UI_TOOL_NAME } from '../widget/identity.ts'
+import type { Json } from '../widget/messages.ts'
 import { LIMITS } from '../widget/policy.ts'
 import { controlIds, promptTexts, scriptBlocks, visibleText } from '../widget/scan.ts'
 import { checkWidget, type Problem } from './check.ts'
 import { REPAIR_HINT, UI_TOOL_DESCRIPTION } from './model-brief.ts'
-
-/** A value the session log can hold. */
-type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
 
 /** One problem as the result carries it. */
 export interface ReportedProblem {
@@ -87,6 +85,8 @@ const MAX_META_PROBLEMS = 6
 export function createUIRenderTool(): ToolDefinition {
   return defineTool({
     name: UI_TOOL_NAME,
+    // Checking source and returning presentation metadata need no workspace machine.
+    host: 'independent',
     description: UI_TOOL_DESCRIPTION,
     parameters: {
       source: {
