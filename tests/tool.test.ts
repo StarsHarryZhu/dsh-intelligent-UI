@@ -167,6 +167,9 @@ describe('a call that is shown', () => {
     const revised = await run({ source: '<p>two</p>', revises: ' call-1 ' }, { callId: 'call-2' })
     expect(revised.revises).toBe('call-1')
     expect(renderForModel(revised)).toContain('It replaces card call-1, which now folds away')
+    const ptc = await run({ source: '<p>three</p>', revises: 'call_root:ptc:1' }, { callId: 'call_root:ptc:2' })
+    expect(ptc.card).toBe('call_root:ptc:2')
+    expect(ptc.revises).toBe('call_root:ptc:1')
     for (const revises of ['call-2', 'not an id!', '']) {
       const value = await run({ source: '<p>two</p>', revises }, { callId: 'call-2' })
       expect(value.ok, revises).toBe(true)

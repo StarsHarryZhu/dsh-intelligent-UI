@@ -35,6 +35,8 @@ export interface WidgetEnv {
   store: EditsStore
   /** Which widgets stand in the reply right now. */
   presence: Presence
+  /** Cards revised by a settled card of the same turn (covers PTC calls whose events omit `turn`). */
+  turnRevisions: Presence
   /** The fixed parts of a frame's document. */
   parts: FrameParts
   /** Loads the shipped libraries a widget names. */

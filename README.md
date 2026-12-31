@@ -6,9 +6,9 @@ Interactive widgets in DeepSeek Harness chats, the way Claude and ChatGPT draw t
 
 | | |
 |---|---|
-| Requires | DeepSeek Harness **0.4.0-rc.1 through 0.4.0** |
+| Requires | DeepSeek Harness **0.4.1-alpha.1 through 0.4.1** (below 0.4.2) |
 | Platforms | Web UI, macOS desktop app, and Windows desktop app — one bundle, because both desktop apps load the same web client |
-| Verified | On 0.4.0-rc.1, the web UI passed checks for streaming, placement, local images and previews, math, slider changes, follow-up messages, draft preservation and reload in headless Chrome with a mock model. Both desktop apps still need an RC1 run. See [recorded runs](docs/VERIFY.md#recorded-runs). |
+| Verified | Unit and bundle suite pass for 0.4.1-alpha.1 (including Agent Mode PTC dispatch and same-turn revisions). On 0.4.0-rc.1, the web UI passed checks for streaming, placement, local images and previews, math, slider changes, follow-up messages, draft preservation and reload in headless Chrome with a mock model. Full 0.4.1 live web and desktop runs are pending. See [recorded runs](docs/VERIFY.md#recorded-runs). |
 | Install | In the sidebar, open Plugins → Add plugin and enter `https://github.com/StarsHarryZhu/dsh-intelligent-UI` (requires `git` on `PATH`). Restart Harness and reload the page. |
 
 ## What it draws

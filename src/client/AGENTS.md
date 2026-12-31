@@ -42,7 +42,8 @@ and the row key is silent: the row simply never renders.
 
 **A widget stands where it was called, outside the fold.** `card-node.ts` builds
 one `chat` node per `ui_render` call, from the call's streamed argument deltas,
-its `tool/call`, and its `tool/result`, anchored `AFTER_CALL` (1e-9) past the
+its `tool/call`, and its `tool/result` (and from `tool/ptc-dispatch-start` and
+`tool/ptc-dispatch` when called under Agent Mode's programmatic tool calls), anchored `AFTER_CALL` (1e-9) past the
 call's first event, so it follows its own tool row and precedes anything later,
 at the `turn` group-tree position, which keeps it out of the process a finished
 turn folds. A failed check, an errored call, and a preview whose turn stopped
@@ -150,7 +151,8 @@ locked answers: a redrawn widget asks afresh. Once the revision's
 result has settled, the earlier card is marked `revisedBy`, folds to one line
 with a toggle that opens it for that view, and its row's status says it was
 replaced. A reply copy disappears once a later card of the same turn revises it,
-read from the turn's own data, so a widget the model redrew in the same answer
+read from the turn's own data and from settled peer cards of the same turn
+(needed for PTC dispatches whose events omit `data.turn`), so a widget the model redrew in the same answer
 never stays in the reply.
 
 **Read defensively.** Persisted meta comes from a possibly different build: every
@@ -214,6 +216,9 @@ forbidden.
 
 **Done.**
 
+- Agent Mode (PTC) support, 2026-12-31: `card-node.ts` and `turn-data.ts`
+  handle `tool/ptc-dispatch-start` and `tool/ptc-dispatch`, and `node-view.tsx`
+  tracks same-turn revisions across settled peer cards (`tests/client.test.tsx`).
 - The placement watcher skips the host's `command-input` and `question-reply`
   rows along with other reader messages (`tests/placement.test.ts`).
 - KaTeX for every widget that may show a formula, 2026-12-14

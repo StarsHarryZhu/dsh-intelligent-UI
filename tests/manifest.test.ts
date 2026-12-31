@@ -4,7 +4,7 @@
  *
  * The web UI loads that one bundle through `dsh.client` with `platform: "web"`
  * and installs the package from a git checkout without building it. The engine
- * range starts at 0.4.0-rc.1 and stops before the first 0.4.1 prerelease.
+ * range starts at 0.4.1-alpha.1 and stops before the first 0.4.2 prerelease.
  */
 
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
@@ -152,7 +152,7 @@ describe('the versions it claims', () => {
   const peer = manifest.peerDependencies['@deepseek-ai/dsh-tools'] as string
 
   it('keeps the harness, peer and development ranges in sync', () => {
-    expect(engine).toBe('>=0.4.0-rc.1 <0.4.1-0')
+    expect(engine).toBe('>=0.4.1-alpha.1 <0.4.2-0')
     expect(peer).toBe(engine)
     expect(manifest.devDependencies['@deepseek-ai/dsh-tools']).toBe(engine)
   })
@@ -160,11 +160,11 @@ describe('the versions it claims', () => {
   it.each([
     ['harness', engine, true],
     ['dsh-tools peer', peer, false],
-  ] as const)('accepts only 0.4.0 from RC1 under the %s rules', (_name, range, includePrerelease) => {
-    for (const version of ['0.4.0-rc.1', '0.4.0-rc.2', '0.4.0']) {
+  ] as const)('accepts only 0.4.1 from alpha.1 under the %s rules', (_name, range, includePrerelease) => {
+    for (const version of ['0.4.1-alpha.1', '0.4.1-alpha.2', '0.4.1-rc.1', '0.4.1']) {
       expect(satisfies(version, range, includePrerelease), version).toBe(true)
     }
-    for (const version of ['0.2.2-rc.3', '0.2.9', '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0', '0.3.1-alpha.1', '0.3.1', '0.4.0-alpha.1', '0.4.0-rc.0', '0.4.1-0', '0.4.1-rc.1', '0.4.1', '0.5.0']) {
+    for (const version of ['0.2.2-rc.3', '0.2.9', '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0', '0.3.1-alpha.1', '0.3.1', '0.4.0-rc.1', '0.4.0', '0.4.1-0', '0.4.1-alpha.0', '0.4.2-0', '0.4.2-alpha.1', '0.4.2-rc.1', '0.4.2', '0.5.0']) {
       expect(satisfies(version, range, includePrerelease), version).toBe(false)
     }
   })

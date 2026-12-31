@@ -842,6 +842,41 @@ describe('revising a widget', () => {
     expect(later.container.querySelector('iframe')).not.toBeNull()
   })
 
+  it('hides earlier cards of the same turn even without turn data, as in PTC calls, including chains', async () => {
+    const { CardNode } = loadClient()
+    const first = await settle(EXAMPLE, {}, 'call_r:ptc:1')
+    const second = await settle(EXAMPLE.replace('* 29', '* 35'), { revises: 'call_r:ptc:1' }, 'call_r:ptc:2')
+    const third = await settle(EXAMPLE.replace('* 29', '* 40'), { revises: 'call_r:ptc:2' }, 'call_r:ptc:3')
+    const session = kit()
+    const view = render(
+      <div>
+        <div data-testid="c1"><CardNode node={settledNode('call_r:ptc:1', first, inTurn([], 1))} {...session} /></div>
+        <div data-testid="c2"><CardNode node={settledNode('call_r:ptc:2', second, inTurn([], 1))} {...session} /></div>
+        <div data-testid="c3"><CardNode node={settledNode('call_r:ptc:3', third, inTurn([], 1))} {...session} /></div>
+      </div>,
+    )
+    await waitFor(() => {
+      expect(screen.getByTestId('c1').innerHTML).toBe('')
+      expect(screen.getByTestId('c2').innerHTML).toBe('')
+    })
+    expect(screen.getByTestId('c3').querySelector('iframe')).not.toBeNull()
+    view.unmount()
+    // Across different turns, the earlier card stays visible (folded to a replaced line) rather than disappearing.
+    const tFirst = await settle(EXAMPLE, {}, 'call_x:ptc:1')
+    const tSecond = await settle(EXAMPLE.replace('* 29', '* 35'), { revises: 'call_x:ptc:1' }, 'call_x:ptc:2')
+    const crossTurn = render(
+      <div>
+        <div data-testid="t1"><CardNode node={settledNode('call_x:ptc:1', tFirst, inTurn([], 1))} {...session} /></div>
+        <div data-testid="t2"><CardNode node={settledNode('call_x:ptc:2', tSecond, inTurn([], 2))} {...session} /></div>
+      </div>,
+    )
+    await waitFor(() => {
+      expect(screen.getByTestId('t1').textContent).toContain('A newer version below replaced this widget.')
+    })
+    expect(screen.getByTestId('t2').querySelector('iframe')).not.toBeNull()
+    crossTurn.unmount()
+  })
+
   it('carries values into the streaming preview, but marks nothing until the result lands', async () => {
     const { CardNode } = loadClient()
     const session = kit()
@@ -1058,6 +1093,20 @@ describe('the turn data', () => {
     ])
     expect(data).toBeNull()
   })
+
+  it('collects settled PTC dispatches when a turn coordinate is present, and ignores them when absent or errored', async () => {
+    const { definition } = loadClient()
+    const meta = await settle(EXAMPLE, {}, 'call_r:ptc:1')
+    expect(definition.match['tool/ptc-dispatch']({ data: { subCallId: 'call_r:ptc:1', name: 'ui_render', isError: false, meta } })).toBeNull()
+    const { data } = fold(definition, [
+      { type: 'turn/start', seq: 1, data: { turn: 5 } },
+      { type: 'tool/ptc-dispatch-start', seq: 2, data: { turn: 5, rootCallId: 'call_r', parentCallId: 'call_r', subCallId: 'call_r:ptc:1', name: 'ui_render', arguments: { source: EXAMPLE } } },
+      { type: 'tool/ptc-dispatch', seq: 3, data: { turn: 5, rootCallId: 'call_r', parentCallId: 'call_r', subCallId: 'call_r:ptc:1', name: 'ui_render', isError: false, meta } },
+      { type: 'tool/ptc-dispatch', seq: 4, data: { turn: 5, rootCallId: 'call_r', parentCallId: 'call_r', subCallId: 'call_r:ptc:2', name: 'ui_render', isError: true, meta } },
+      { type: 'tool/ptc-dispatch', seq: 5, data: { turn: 5, rootCallId: 'call_r', parentCallId: 'call_r', subCallId: 'call_r:ptc:3', name: 'bash', isError: false, meta } },
+    ])
+    expect(data).toEqual({ kind: 'turn', turn: 5, key: 'dsh-intelligent-ui', value: { cards: [{ seq: 3, callId: 'call_r:ptc:1', meta }] } })
+  })
 })
 
 describe('cards in the reply', () => {
@@ -1145,6 +1194,47 @@ describe('cards in the reply', () => {
     const stopped = { kind: 'step', turn: { turn: 1, status: 'closed' }, step: { status: 'closed' } }
     const nodes = assemble(cardDefinition, [{ ...delta(3.5, 'a', '{"source":"<p>Hi</p>\\n', 'ui_render'), location: stopped }])
     expect(nodes.get('a')).toBeNull()
+  })
+
+  it('builds cards for programmatic tool calls (PTC dispatch events), and hides failed, errored, or stopped ones', async () => {
+    const { cardDefinition } = loadClient()
+    const meta = await settle(EXAMPLE, { title: 'Seats' }, 'call_r:ptc:1')
+    const failed = await settle(BROKEN)
+    const argsObj = { source: EXAMPLE, title: 'Seats' }
+    const started = assemble(cardDefinition, [
+      { type: 'tool/ptc-dispatch-start', seq: 14, data: { rootCallId: 'call_r', parentCallId: 'call_r', subCallId: 'call_r:ptc:1', name: 'ui_render', arguments: argsObj } },
+      { type: 'tool/ptc-dispatch-start', seq: 15, data: { rootCallId: 'call_r', parentCallId: 'call_r', subCallId: 'call_r:ptc:2', name: 'bash', arguments: { command: 'ls' } } },
+    ])
+    expect(started.get('call_r:ptc:1')).toMatchObject({
+      kind: 'dsh-intelligent-ui.card',
+      target: 'chat',
+      groupTree: 'turn',
+      visibility: 'visible',
+      anchorSeq: 14 + 1e-9,
+      data: { callId: 'call_r:ptc:1', phase: 'start', args: JSON.stringify(argsObj) },
+    })
+    expect(started.has('call_r:ptc:2')).toBe(false)
+    const settled = assemble(cardDefinition, [
+      { type: 'tool/ptc-dispatch-start', seq: 14, data: { rootCallId: 'call_r', parentCallId: 'call_r', subCallId: 'call_r:ptc:1', name: 'ui_render', arguments: argsObj } },
+      { type: 'tool/ptc-dispatch', seq: 15, data: { rootCallId: 'call_r', parentCallId: 'call_r', subCallId: 'call_r:ptc:1', name: 'ui_render', arguments: argsObj, isError: false, content: [], meta } },
+      { type: 'tool/ptc-dispatch-start', seq: 16, data: { rootCallId: 'call_r', parentCallId: 'call_r', subCallId: 'call_r:ptc:2', name: 'ui_render', arguments: { source: BROKEN } } },
+      { type: 'tool/ptc-dispatch', seq: 17, data: { rootCallId: 'call_r', parentCallId: 'call_r', subCallId: 'call_r:ptc:2', name: 'ui_render', arguments: { source: BROKEN }, isError: false, content: [], meta: failed } },
+      { type: 'tool/ptc-dispatch-start', seq: 18, data: { rootCallId: 'call_r', parentCallId: 'call_r', subCallId: 'call_r:ptc:3', name: 'ui_render', arguments: argsObj } },
+      { type: 'tool/ptc-dispatch', seq: 19, data: { rootCallId: 'call_r', parentCallId: 'call_r', subCallId: 'call_r:ptc:3', name: 'ui_render', arguments: argsObj, isError: true, content: [] } },
+    ])
+    expect(settled.get('call_r:ptc:1')).toMatchObject({ anchorSeq: 14 + 1e-9, visibility: 'visible', data: { callId: 'call_r:ptc:1', phase: 'result', meta } })
+    expect(settled.get('call_r:ptc:2')).toMatchObject({ visibility: 'hidden' })
+    expect(settled.get('call_r:ptc:3')).toMatchObject({ visibility: 'hidden' })
+    // A PTC dispatch whose start left the loaded window still draws, while a stopped start draws nothing.
+    const stopped = { kind: 'step', turn: { turn: 1, status: 'closed' }, step: { status: 'closed' } }
+    const edge = assemble(cardDefinition, [
+      { type: 'tool/ptc-dispatch', seq: 20, data: { rootCallId: 'call_r', parentCallId: 'call_r', subCallId: 'call_r:ptc:4', name: 'ui_render', arguments: argsObj, isError: false, content: [], meta } },
+      { type: 'tool/ptc-dispatch', seq: 21, data: { rootCallId: 'call_r', parentCallId: 'call_r', subCallId: 'call_r:ptc:5', name: 'ui_render', arguments: { source: BROKEN }, isError: false, content: [], meta: failed } },
+      { type: 'tool/ptc-dispatch-start', seq: 22, data: { rootCallId: 'call_r', parentCallId: 'call_r', subCallId: 'call_r:ptc:6', name: 'ui_render', arguments: argsObj }, location: stopped },
+    ])
+    expect(edge.get('call_r:ptc:4')).toMatchObject({ visibility: 'visible', anchorSeq: 20 + 1e-9, data: { callId: 'call_r:ptc:4', phase: 'result', meta } })
+    expect(edge.get('call_r:ptc:5')).toBeNull()
+    expect(edge.get('call_r:ptc:6')).toBeNull()
   })
 
   it('reads string arguments from a stream cut anywhere', () => {

@@ -6,9 +6,9 @@
 
 | | |
 |---|---|
-| 版本要求 | DeepSeek Harness **0.4.0-rc.1 至 0.4.0 正式版** |
+| 版本要求 | DeepSeek Harness **0.4.1-alpha.1 至 0.4.1 正式版**（低于 0.4.2） |
 | 平台 | 网页版、macOS 桌面版、Windows 桌面版——同一份构建，两个桌面版加载的就是同一个网页客户端 |
-| 已验证 | 在 0.4.0-rc.1 网页版使用模拟模型和无头 Chrome 验证了流式预览、正文定位、本地图片显示与预览、公式排版、滑块、按钮追问、草稿保留和刷新恢复。RC1 两个桌面端尚未实测，详见 [验证记录](docs/VERIFY.md#recorded-runs) |
+| 已验证 | 已通过 0.4.1-alpha.1 单元测试与打包自检（含 Agent Mode PTC 派发与同轮修订）。此前在 0.4.0-rc.1 网页版使用模拟模型和无头 Chrome 验证了流式预览、正文定位、本地图片显示与预览、公式排版、滑块、按钮追问、草稿保留和刷新恢复；0.4.1 网页版与桌面端完整实测待做，详见 [验证记录](docs/VERIFY.md#recorded-runs) |
 | 安装 | 左侧栏 → 插件 → 添加插件 → 输入 `https://github.com/StarsHarryZhu/dsh-intelligent-UI`（需在 `PATH` 中安装 `git`）。安装后重启 Harness 并刷新页面 |
 
 ## 能画什么

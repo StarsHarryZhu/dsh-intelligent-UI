@@ -63,8 +63,8 @@ proven.
 
 **Not done.**
 
-- **RC1 live verification.** A full run with a live model and both desktop
-  runs remain open.
+- **0.4.1 live verification.** A full run with a live model (including Agent
+  Mode PTC) and both desktop runs remain open.
 - **W4 of `VERIFY.md` has never passed.** Developing on Windows failed on
   2026-10-16 with its output lost.
 

@@ -23,6 +23,7 @@ import { readArguments } from './card-node.ts'
 import type { ChatNodeProps, TurnLike } from './host.ts'
 import { translator } from './locales.ts'
 import { rowOf, watchPlacement } from './placement.ts'
+import type { Presence } from './presence.ts'
 import { asArray, asRecord, callView, memoryKey, readCardId, readMeta } from './read.ts'
 import { Contained, LegacyCard, revisionOf, stageOf, Widget, type WidgetEnv } from './widget.tsx'
 
@@ -62,7 +63,16 @@ function CardNodeBody(props: ChatNodeProps & { env: WidgetEnv }): ReactNode {
   const { source, legacy, drawable, revises } = callView(live ? read : undefined, meta)
   const location = props.node?.location
   const turn = location?.kind === 'turn' || location?.kind === 'step' ? location.turn : undefined
-  const redrawn = useRedrawnInTurn(turn, callId)
+  const turnNumber = typeof turn?.turn === 'number' && Number.isInteger(turn.turn) ? turn.turn : undefined
+  // Announce same-turn revisions before hiding this card, so a chain A -> B -> C hides both A and B,
+  // and so PTC cards (whose dispatch events omit `data.turn`) hide earlier cards of the same turn.
+  const revisedInTurnKey = !live && meta?.kind === 'widget' && revises !== undefined && revises !== callId
+    ? sameTurnKey(props.sessionId, turnNumber, revises)
+    : undefined
+  useLayoutEffect(() => (revisedInTurnKey === undefined ? undefined : env.turnRevisions.enter(revisedInTurnKey)), [
+    env.turnRevisions, revisedInTurnKey,
+  ])
+  const redrawn = useRedrawnInTurn(turn, callId, sameTurnKey(props.sessionId, turnNumber, callId), env.turnRevisions)
   const key = memoryKey(props.sessionId, callId)
   const shown = callId !== undefined && drawable && !redrawn
   // While this copy is on the page, the call's tool row stays a status line.
@@ -130,14 +140,26 @@ function usePlacement(ids: readonly string[]): Placement {
   }
 }
 
+/** The per-session, per-turn key a card is marked under when redrawn in the same turn. */
+function sameTurnKey(sessionId: string | undefined, turn: number | undefined, callId: string | undefined): string | undefined {
+  return turn === undefined || callId === undefined ? undefined : `${sessionId ?? ''}:${String(turn)}:${callId}`
+}
+
 /**
  * Whether a later card of the same turn has replaced this one, read from the
- * cards the turn has published.
+ * cards the turn has published and from settled peer cards in the same turn.
  * @param turn - the node's turn.
  * @param callId - this card's call id.
+ * @param localKey - this card's same-turn revision key, when its turn is known.
+ * @param revisions - the page's ref-counted record of same-turn revisions.
  * @returns true once a settled card of the turn names this one in `revises`.
  */
-function useRedrawnInTurn(turn: TurnLike | undefined, callId: string | undefined): boolean {
+function useRedrawnInTurn(
+  turn: TurnLike | undefined,
+  callId: string | undefined,
+  localKey: string | undefined,
+  revisions: Presence,
+): boolean {
   const turnData = turn?.data
   const source = typeof turnData?.source === 'function' ? turnData.source(TURN_DATA_KEY) : undefined
   const subscribe = useCallback(
@@ -145,6 +167,12 @@ function useRedrawnInTurn(turn: TurnLike | undefined, callId: string | undefined
     [source],
   )
   const observed = useSyncExternalStore(subscribe, () => (source === undefined ? NO_SOURCE : source.getSnapshot()))
+  const subscribeLocal = useCallback(
+    (listener: () => void) => (localKey === undefined ? NO_SUBSCRIPTION() : revisions.subscribe(localKey, listener)),
+    [revisions, localKey],
+  )
+  const locallyRedrawn = useSyncExternalStore(subscribeLocal, () => (localKey !== undefined && revisions.has(localKey)))
+  if (locallyRedrawn) return true
   const value = observed === NO_SOURCE ? turnData?.get?.(TURN_DATA_KEY) : observed
   if (callId === undefined) return false
   return asArray(asRecord(value).cards).some((card) => {

@@ -102,4 +102,4 @@ The model's code never runs in the page. It exists only inside one kind of frame
 
 ## Not verified
 
-The RC1 web run used a mock model. Both desktop apps and a complete run with a live model remain unverified on RC1. See [recorded runs](VERIFY.md#recorded-runs) for the checks completed on each build.
+The 0.4.0-rc.1 web run used a mock model. Full 0.4.1 runs (including Agent Mode PTC), both desktop apps, and a complete run with a live model remain unverified. See [recorded runs](VERIFY.md#recorded-runs) for the checks completed on each build.

@@ -2,7 +2,7 @@
 
 The unit suite proves the host check, the tool, the frame runtime in jsdom, and the browser half in jsdom with real React. It cannot prove what a reader sees in the running harness, because that needs the harness serving this bundle and a model writing widgets. This checklist closes that gap in three parts: the web UI, the desktop apps (macOS and Windows), and what only Windows can show. Work each part top to bottom; a later step assumes the earlier ones passed.
 
-The plugin supports DeepSeek Harness 0.4.0-rc.1 through 0.4.0 (`engines.dsh` is `>=0.4.0-rc.1 <0.4.1-0`). Use a checkout in that range for step 0. The RC1 web run used a mock model. Both desktop apps and a live model still need RC1 runs.
+The plugin supports DeepSeek Harness 0.4.1-alpha.1 through 0.4.1 (`engines.dsh` is `>=0.4.1-alpha.1 <0.4.2-0`). Use a checkout in that range for step 0. The 0.4.0-rc.1 web run used a mock model. Full 0.4.1 runs (including Agent Mode PTC), both desktop apps, and a live model still need verification.
 
 The prompts below cost a few model calls. Run them in a new session whose title marks it as a test, and keep it afterwards as a record. Automation that types into the composer may drop Chinese text; write the prompt in English and add "Reply in Chinese" where the step needs Chinese.
 
@@ -263,4 +263,4 @@ Pass: the linker creates directory junctions without asking for administrator ri
 
 # Not verified
 
-The RC1 web UI still needs a complete run with a real model, including forms, error handling, themes, removal and reactivation. Neither desktop app has run this build. W4 has never passed. Whether a widget that loops forever freezes only its frame or the whole page has not been tried in the web UI or either desktop app.
+The 0.4.1 web UI and both desktop apps still need a complete run with a real model (including Agent Mode PTC calls, forms, error handling, themes, removal and reactivation). W4 has never passed. Whether a widget that loops forever freezes only its frame or the whole page has not been tried in the web UI or either desktop app.

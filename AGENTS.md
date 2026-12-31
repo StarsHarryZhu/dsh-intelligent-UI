@@ -30,7 +30,7 @@ metadata; the skill row registers one skill, `dsh-intelligent-ui`, which teaches
 the model when and how to draw. The browser half draws each widget in the reply
 as a Chat node of its own, outside the process a finished turn folds, so it sits
 between the text written before the call and the text written after it, growing
-as the arguments stream. It supports DeepSeek Harness 0.4.0-rc.1 through 0.4.0
+as the arguments stream. It supports DeepSeek Harness 0.4.1-alpha.1 through 0.4.1
 on the web UI and the macOS and Windows desktop apps. All three use one
 `dsh.client` declaration because the desktop apps wrap the same web client.
 
@@ -152,7 +152,7 @@ refuses a file that does not match.
 macOS desktop app, and the Windows desktop app. `dsh.client.platform` is `"web"`
 — the only value the module registry serves — and that one declaration is also
 what both desktop apps load. The host checks `engines.dsh` with prereleases
-included. Keep `>=0.4.0-rc.1 <0.4.1-0` in sync with
+included. Keep `>=0.4.1-alpha.1 <0.4.2-0` in sync with
 both `@deepseek-ai/dsh-tools` ranges. The hosts run React 19 from the module table, which also
 provides `react-dom`, so the manifest declares no `dsh.client.external`. Nothing branches on the operating system. The package
 installs from a git checkout without a build step, so `lib/` is committed, no
@@ -257,6 +257,14 @@ run` is the full check. `lib/` is generated: edit `src/`, never `lib/`.
 
 **Done.**
 
+- DeepSeek Harness 0.4.1-alpha.1, 2026-12-31. The engine and both dsh-tools
+  ranges start at 0.4.1-alpha.1 and exclude all 0.4.2 builds
+  (`>=0.4.1-alpha.1 <0.4.2-0`). `card-node.ts` and `turn-data.ts` match
+  programmatic tool-call events (`tool/ptc-dispatch-start` and
+  `tool/ptc-dispatch`) for Agent Mode (`ptc`), which 0.4.1-alpha.1 enables by
+  default, and `node-view.tsx` tracks same-turn revisions across peer cards so
+  redraws within a turn hide earlier cards even when dispatch events omit
+  `data.turn`.
 - DeepSeek Harness 0.4.0-rc.1, 2026-12-27. The engine and both dsh-tools
   ranges start at RC1 and exclude all 0.4.1 builds. The tool declares
   `host: 'independent'`. Placement skips command input and question replies.
@@ -376,7 +384,7 @@ run` is the full check. `lib/` is generated: edit `src/`, never `lib/`.
   most one live pass each, and step 4's first prompt has none: streaming, the
   form, runtime errors, reload, and themes still need a full run, and the
   description and skill need tuning from it.
-- **Both desktop apps** and a live model still need RC1 verification.
+- **Both desktop apps** and a live model still need 0.4.1 verification (including Agent Mode PTC runs).
 - **Native components, image search, entity cards, and attachments**, which
   ChatGPT offers through services the harness does not give plugins.
 - **Sibling plugins** that teach DIL need their prompts updated: the

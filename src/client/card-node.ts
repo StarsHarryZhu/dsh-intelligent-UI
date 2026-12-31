@@ -4,7 +4,8 @@
  *
  * A Conversation Definition over what the host already streams and records —
  * the call's argument deltas while the model writes them, its `tool/call`, and
- * its `tool/result` with the persisted meta — that builds one `chat` node per
+ * its `tool/result` (plus `tool/ptc-dispatch-start` and `tool/ptc-dispatch`
+ * when called from a programmatic tool call) with the persisted meta — that builds one `chat` node per
  * call, a hair after the call's own tool row, at the `turn` group-tree
  * position. That position keeps the node outside the process a finished turn
  * folds, so the card reads as part of the answer: after the text the model
@@ -131,13 +132,28 @@ function applyResult(state: CardState, match: MatchLike): CardState {
   return { ...state, phase: 'result', meta: data.meta, failed }
 }
 
+/** Fold a settled programmatic tool-call dispatch into the state. */
+function applyDispatch(state: CardState, match: MatchLike): CardState {
+  const data = asRecord(match.event.data)
+  const name = typeof data.name === 'string' ? data.name : state.name
+  const args = state.args === '' && data.arguments !== undefined ? argumentText(data.arguments) : state.args
+  return { ...state, name, args, phase: 'result', meta: data.meta, failed: data.isError === true }
+}
+
 /** State when the call's start is outside the loaded window: the result alone. */
 function resultOnly(context: ContextLike): CardState | undefined {
-  const match = context.matches.find(candidate => candidate.event.type === 'tool/result')
-  if (match === undefined) return undefined
-  const meta = asRecord(match.event.data).meta
-  const blank: CardState = { callId: context.id, name: isOwnMeta(meta) ? UI_TOOL_NAME : undefined, args: '', phase: 'preparing', failed: false }
-  return applyResult(blank, match)
+  const result = context.matches.find(candidate => candidate.event.type === 'tool/result')
+  if (result !== undefined) {
+    const meta = asRecord(result.event.data).meta
+    const blank: CardState = { callId: context.id, name: isOwnMeta(meta) ? UI_TOOL_NAME : undefined, args: '', phase: 'preparing', failed: false }
+    return applyResult(blank, result)
+  }
+  const dispatch = context.matches.find(candidate => candidate.event.type === 'tool/ptc-dispatch')
+  if (dispatch === undefined) return undefined
+  const data = asRecord(dispatch.event.data)
+  const name = data.name === UI_TOOL_NAME || isOwnMeta(data.meta) ? UI_TOOL_NAME : undefined
+  const blank: CardState = { callId: context.id, name, args: '', phase: 'preparing', failed: false }
+  return applyDispatch(blank, dispatch)
 }
 
 /** Whether the call's step closed before its result arrived: the turn was stopped. */
@@ -186,17 +202,29 @@ export const cardNodeDefinition = {
       const id = resultCallId(data)
       return id === undefined ? null : { id, role: 'update' as const }
     },
+    'tool/ptc-dispatch-start': (event: { data?: unknown }) => {
+      const data = asRecord(event.data)
+      const id = data.name === UI_TOOL_NAME ? idOf(data.subCallId) : undefined
+      return id === undefined ? null : { id, role: 'start' as const }
+    },
+    'tool/ptc-dispatch': (event: { data?: unknown }) => {
+      const data = asRecord(event.data)
+      if (data.name !== UI_TOOL_NAME) return null
+      const id = idOf(data.subCallId)
+      return id === undefined ? null : { id, role: 'update' as const }
+    },
   },
   start(context: { readonly id: string }, match: MatchLike): CardState {
     const blank: CardState = { callId: context.id, name: undefined, args: '', phase: 'preparing', failed: false }
-    if (match.event.type === 'tool/call') return applyCall(blank, match)
+    if (match.event.type === 'tool/call' || match.event.type === 'tool/ptc-dispatch-start') return applyCall(blank, match)
     return applyChunk(blank, match)
   },
   update(context: { readonly state: CardState }, match: MatchLike): CardState {
     const type = match.event.type
     if (type === 'assistant/live-chunk') return applyChunk(context.state, match)
-    if (type === 'tool/call') return applyCall(context.state, match)
+    if (type === 'tool/call' || type === 'tool/ptc-dispatch-start') return applyCall(context.state, match)
     if (type === 'tool/result') return applyResult(context.state, match)
+    if (type === 'tool/ptc-dispatch') return applyDispatch(context.state, match)
     return context.state
   },
   publication(match: MatchLike): 'animation-frame' | 'immediate' {

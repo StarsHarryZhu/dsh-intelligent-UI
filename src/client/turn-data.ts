@@ -68,6 +68,12 @@ export const turnDataDefinition = {
     'tool/result': (event: { data?: unknown; surfaceOp?: unknown }) =>
       // A replaced surface range re-presents an older result; only the original append counts.
       event.surfaceOp === 'append' && isShownMeta(asRecord(event.data).meta) ? identify(event, 'update') : null,
+    'tool/ptc-dispatch-start': (event: { data?: unknown }) =>
+      (asRecord(event.data).name === UI_TOOL_NAME ? identify(event, 'update') : null),
+    'tool/ptc-dispatch': (event: { data?: unknown }) => {
+      const data = asRecord(event.data)
+      return data.name === UI_TOOL_NAME && data.isError !== true && isShownMeta(data.meta) ? identify(event, 'update') : null
+    },
   },
   start(_context: unknown, match: MatchLike): TurnState {
     return { turn: turnOf(match.event) ?? 0, calls: new Set(), cards: [] }
@@ -75,10 +81,17 @@ export const turnDataDefinition = {
   update(context: { readonly state: TurnState }, match: MatchLike): TurnState {
     const state = context.state
     const data = asRecord(match.event.data)
-    if (match.event.type === 'tool/call') {
-      const callId = idOf(data.callId)
+    if (match.event.type === 'tool/call' || match.event.type === 'tool/ptc-dispatch-start') {
+      const callId = match.event.type === 'tool/call' ? idOf(data.callId) : idOf(data.subCallId)
       if (callId === undefined || state.calls.has(callId)) return state
       return { ...state, calls: new Set([...state.calls, callId]) }
+    }
+    if (match.event.type === 'tool/ptc-dispatch') {
+      const callId = idOf(data.subCallId)
+      if (callId === undefined || data.name !== UI_TOOL_NAME || data.isError === true || !isShownMeta(data.meta)) return state
+      if (state.cards.some(card => card.callId === callId)) return state
+      const seq = typeof match.event.seq === 'number' ? match.event.seq : Number.MAX_SAFE_INTEGER
+      return { ...state, cards: [...state.cards, { seq, callId, meta: data.meta }] }
     }
     if (match.event.type !== 'tool/result') return state
     const callId = resultCallId(data)

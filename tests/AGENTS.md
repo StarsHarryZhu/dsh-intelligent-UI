@@ -115,8 +115,10 @@ need the build first: run `node build.js` before the suite.
 - 2026-12-14: `tex.test.ts`; formulas in `runtime.test.ts` with the shipped
   KaTeX read from its chunk (`shippedFile` in `helpers.ts`); the page sending
   KaTeX only to a widget that may show a formula in `client.test.tsx`.
-- `manifest.test.ts` checks the 0.4.0-rc.1 through 0.4.0 range
-  under both prerelease rules. `placement.test.ts` checks that all six input
+- `manifest.test.ts` checks the 0.4.1-alpha.1 through 0.4.1 range
+  under both prerelease rules. `client.test.tsx` and `tool.test.ts` cover PTC
+  dispatch events, `:ptc:` card ids, and same-turn revision chains without
+  `data.turn`. `placement.test.ts` checks that all six input
   and context row kinds leave cards in the answer.
 - Local image coverage spans path handling, authenticated URLs, preview clicks,
   failure and removal in `client.test.tsx`, layout reports in `runtime.test.ts`,

@@ -56,6 +56,7 @@ export function apply(ctx: ClientContextLike): void {
   const env: WidgetEnv = {
     store: createEditsStore(),
     presence: createPresence(),
+    turnRevisions: createPresence(),
     parts: { runtime: frameRuntime, css: frameCss, policy: framePolicy() },
     loadLibraries: createLibraryLoader(loadChunk),
     sendMessage: sessionSender(ctx),
